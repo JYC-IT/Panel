@@ -264,7 +264,7 @@
       <p class="muted" style="margin:3px 0 0;">Contactos Clave alcanzados (KPs) y Tasa de Efectividad (% = KPs / Llamadas)</p>
     </div>
     <div style="background:#dcfce7; border:1px solid #bbf7d0; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#15803d;">
-       Meta Semanal: 125 KPs (5 asesores × 5 KP/día × 5 días)
+       Meta Semanal: 450 KPs (6 comerciales × 15 KP/día × 5 días)
     </div>
   </div>
 
@@ -556,8 +556,8 @@
           <input name="kps" type="number" min="0" placeholder="85">
         </div>
         <div>
-          <label>Meta KPs (def: 125 para 5 asesores)</label>
-          <input name="kps_goal" type="number" min="0" value="125">
+          <label>Meta KPs (def: 450 para 6 comerciales)</label>
+          <input name="kps_goal" type="number" min="0" value="450">
         </div>
       </div>
 
@@ -971,21 +971,21 @@ document.addEventListener("DOMContentLoaded", function() {
       scales: {
         y: {
           beginAtZero: true,
-          max: 160,
-          ticks: { stepSize: 25 }
+          max: 500,
+          ticks: { stepSize: 50 }
         }
       }
     },
     plugins: [{
       id: 'kpGoalLineAndLabels',
       afterDraw: function(chart) {
-        var yVal = 125;
+        var yVal = 450;
         var yAxis = chart.scales.y;
         var xAxis = chart.scales.x;
         var yPos = yAxis.getPixelForValue(yVal);
         var ctx = chart.ctx;
 
-        // Línea verde de meta (Goal: 125 para 5 asesores)
+        // Línea verde de meta (Goal: 450 para 6 comerciales)
         ctx.save();
         ctx.strokeStyle = '#15803d';
         ctx.lineWidth = 2.5;
@@ -997,7 +997,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         ctx.fillStyle = '#15803d';
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('Meta: 125 (5 asesores)', xAxis.right - 135, yPos - 6);
+        ctx.fillText('Meta: 450 (6 comerciales)', xAxis.right - 165, yPos - 6);
         ctx.restore();
 
         // Insignias tipo píldora arriba de cada barra con KP y Efectividad
