@@ -225,29 +225,117 @@ CREATE TABLE IF NOT EXISTS dashboard_cache (
 """
 
 
-@contextmanager
-def get_conn():
-    db_url = _get_database_url()
-    if db_url:
-        import psycopg
-        from psycopg.rows import class_row
+_PG_FALLBACK_UNTIL = 0.0
+_SQLITE_FALLBACK_INITIALIZED = False
 
-        pg_conn = psycopg.connect(db_url, row_factory=class_row(_HybridRow))
-        wrapper = _PgConnectionWrapper(pg_conn)
-        try:
-            yield wrapper
-            pg_conn.commit()
-        except Exception:
-            pg_conn.rollback()
-            raise
-        finally:
-            pg_conn.close()
-        return
 
+def _open_sqlite_conn():
     conn = sqlite3.connect(DB_PATH, timeout=30.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
+    return conn
+
+
+def _ensure_sqlite_fallback_ready():
+    global _SQLITE_FALLBACK_INITIALIZED
+    if _SQLITE_FALLBACK_INITIALIZED:
+        return
+    _SQLITE_FALLBACK_INITIALIZED = True
+    try:
+        conn = _open_sqlite_conn()
+        try:
+            conn.executescript(SCHEMA)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS leads_cache (
+                    lead_id TEXT PRIMARY KEY,
+                    display_name TEXT,
+                    cached_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS ai_verifications (
+                    activity_id TEXT PRIMARY KEY,
+                    activity_type TEXT NOT NULL,
+                    user_id TEXT,
+                    verdict TEXT NOT NULL,
+                    category TEXT,
+                    score INTEGER DEFAULT 0,
+                    reason TEXT,
+                    evidence TEXT,
+                    summary TEXT,
+                    model_used TEXT,
+                    analyzed_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS daily_calls_cache (
+                    day TEXT PRIMARY KEY,
+                    calls_json TEXT NOT NULL,
+                    cached_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS dashboard_cache (
+                    cache_key TEXT PRIMARY KEY,
+                    data_json TEXT NOT NULL,
+                    expires_at REAL NOT NULL,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            _seed_weekly_kpis(conn)
+            conn.commit()
+        finally:
+            conn.close()
+        try:
+            import auth as _auth_mod
+            _auth_mod.init_users()
+        except Exception:
+            pass
+    except Exception as e:
+        print(f"[PanelAdmin] Error inicializando SQLite fallback: {e}")
+
+
+@contextmanager
+def get_conn():
+    global _PG_FALLBACK_UNTIL
+    import time as _time
+    db_url = _get_database_url()
+    if db_url and _time.time() >= _PG_FALLBACK_UNTIL:
+        import psycopg
+        from psycopg.rows import class_row
+
+        pg_conn = None
+        try:
+            pg_conn = psycopg.connect(db_url, row_factory=class_row(_HybridRow), connect_timeout=8)
+        except Exception as e:
+            print(f"[PanelAdmin] PostgreSQL no disponible ({e}). Usando respaldo SQLite temporal por 5 min.")
+            _PG_FALLBACK_UNTIL = _time.time() + 300
+            _ensure_sqlite_fallback_ready()
+            pg_conn = None
+
+        if pg_conn is not None:
+            wrapper = _PgConnectionWrapper(pg_conn)
+            try:
+                yield wrapper
+                pg_conn.commit()
+            except Exception:
+                pg_conn.rollback()
+                raise
+            finally:
+                pg_conn.close()
+            return
+
+    if db_url:
+        _ensure_sqlite_fallback_ready()
+    conn = _open_sqlite_conn()
     try:
         yield conn
         conn.commit()

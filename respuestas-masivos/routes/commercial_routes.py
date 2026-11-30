@@ -467,7 +467,7 @@ def register_commercial_routes(app):
             include_all_commercials=_include_all_commercials(),
         )
 
-        rows = data.get("commercial_rows", []) if data else []
+        rows = data.get("commercials", []) if data else []
         if agent_filter:
             rows = [r for r in rows if r.get("id") == agent_filter]
 

@@ -496,22 +496,31 @@ def run_all():
 _scheduler_started = False
 
 def start_scheduler():
-    """Hilo en segundo plano que sincroniza cada SYNC_INTERVAL_MINUTES."""
+    """Hilo en segundo plano que sincroniza cada SYNC_INTERVAL_MINUTES solo en horario laboral (Lun-Vie 7am-7pm UTC-5) para ahorrar cuota de Neon."""
     global _scheduler_started
     if _scheduler_started:
         return
-    minutes = int(_cfg("SYNC_INTERVAL_MINUTES", "15"))
+    minutes = int(_cfg("SYNC_INTERVAL_MINUTES", "60"))
     if minutes <= 0:
         return
     _scheduler_started = True
     stop = threading.Event()
     delay = int(_cfg("INITIAL_SYNC_DELAY_SECONDS", "120"))
 
+    def _is_business_hours():
+        from datetime import datetime, timezone, timedelta
+        now_local = datetime.now(timezone(timedelta(hours=-5)))
+        return now_local.weekday() < 5 and 7 <= now_local.hour < 19
+
     def loop():
         if stop.wait(delay):  # Esperar 2 minutos para permitir arranque y health check limpios
             return
         while True:
-            run_all()
+            try:
+                if _is_business_hours():
+                    run_all()
+            except Exception as e:
+                print(f"[sync-scheduler] Error en ciclo: {e}")
             if stop.wait(minutes * 60):
                 return
 
