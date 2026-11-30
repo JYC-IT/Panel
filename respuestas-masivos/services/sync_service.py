@@ -398,7 +398,7 @@ def sync_weekly_close_kpis():
                     total_calls, calls_goal, kps, kps_goal, effectiveness_rate, notes,
                     outreach_emails_cc, outreach_emails_instantly, outreach_sms, total_outreach,
                     opens_count, clicks_count, click_rate)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 2000, ?, 450, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 3600, ?, 450, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(week_number) DO UPDATE SET
                        week_label=excluded.week_label,
                        date_range=excluded.date_range,

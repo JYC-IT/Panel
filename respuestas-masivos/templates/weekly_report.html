@@ -190,7 +190,7 @@
       <p class="muted" style="margin:3px 0 0;">Llamadas matutinas (AM) vs vespertinas (PM) del equipo comercial</p>
     </div>
     <div style="background:#e0f2fe; border:1px solid #bae6fd; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#0369a1;">
-       Meta Semanal: 2,000 llamadas (5 asesores × 80/día × 5 días)
+       Meta Semanal: 3,600 llamadas (6 comerciales × 120/día × 5 días)
     </div>
   </div>
 
@@ -897,7 +897,7 @@ document.addEventListener("DOMContentLoaded", function() {
         y: {
           stacked: true,
           beginAtZero: true,
-          max: 2700,
+          max: 4000,
           ticks: { callback: function(v) { return Number(v).toLocaleString(); } }
         }
       }
@@ -905,13 +905,13 @@ document.addEventListener("DOMContentLoaded", function() {
     plugins: [{
       id: 'callsGoalLineAndTotals',
       afterDraw: function(chart) {
-        var yVal = 2000;
+        var yVal = 3600;
         var yAxis = chart.scales.y;
         var xAxis = chart.scales.x;
         var yPos = yAxis.getPixelForValue(yVal);
         var ctx = chart.ctx;
 
-        // Meta verde punteada (Goal: 2,000 para 5 asesores)
+        // Meta verde punteada (Goal: 3,600 para 6 comerciales)
         ctx.save();
         ctx.strokeStyle = '#15803d';
         ctx.lineWidth = 2.5;
@@ -923,7 +923,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         ctx.fillStyle = '#15803d';
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('Meta: 2,000 (5 asesores)', xAxis.right - 145, yPos - 6);
+        ctx.fillText('Meta: 3,600 (6 comerciales)', xAxis.right - 175, yPos - 6);
         ctx.restore();
 
         // Insignias con el total de llamadas arriba de cada barra apilada

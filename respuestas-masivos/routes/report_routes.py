@@ -199,7 +199,7 @@ def register_report_routes(app):
                     """INSERT INTO weekly_team_kpis
                        (week_number, week_label, date_range, am_calls, pm_calls, close_crm_calls, ringcentral_calls,
                         total_calls, calls_goal, kps, kps_goal, effectiveness_rate, notes)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 2000, ?, 450, ?, ?)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 3600, ?, 450, ?, ?)
                        ON CONFLICT(week_number) DO UPDATE SET
                            week_label=excluded.week_label,
                            date_range=excluded.date_range,
@@ -235,7 +235,7 @@ def register_report_routes(app):
         close_crm_calls = int(request.form.get("close_crm_calls") or (am_calls + pm_calls))
         ringcentral_calls = int(request.form.get("ringcentral_calls") or 0)
         total_calls = am_calls + pm_calls
-        calls_goal = int(request.form.get("calls_goal") or 2000)
+        calls_goal = int(request.form.get("calls_goal") or 3600)
         kps = int(request.form.get("kps") or 0)
         kps_goal = int(request.form.get("kps_goal") or 450)
         effectiveness_rate = round(100.0 * kps / total_calls, 2) if total_calls else 0.0
