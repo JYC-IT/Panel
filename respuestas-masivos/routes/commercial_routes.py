@@ -2,9 +2,9 @@
 import csv
 import io
 from datetime import date, timedelta
-from flask import render_template, request, Response, redirect, url_for, flash, g
+from flask import render_template, request, Response, redirect, url_for, flash, g, jsonify
 import auth
-from services import commercial_dashboard
+from services import commercial_dashboard, close_notes_sync
 
 
 def _include_all_commercials():
@@ -572,3 +572,33 @@ def register_commercial_routes(app):
             commercial_dashboard.remove_excluded_date(date_val)
             flash(f"Fecha {date_val} removida de los dias excluidos.", "ok")
         return redirect(url_for("commercial_dashboard_view", start_date=start_date, end_date=end_date))
+
+    @app.route(close_notes_sync.WEBHOOK_PATH, methods=["GET", "POST"])
+    def close_opportunity_notes_webhook():
+        """Webhook en tiempo real de Close CRM para copiar la nota nativa al campo Notes."""
+        token = request.args.get("token") or request.headers.get("X-Close-Webhook-Token")
+        if not close_notes_sync.verify_webhook_token(token):
+            return jsonify({"ok": False, "error": "unauthorized"}), 403
+
+        if request.method == "GET":
+            return jsonify({"ok": True, "status": "ready"}), 200
+
+        payload = request.get_json(silent=True) or {}
+        event = payload.get("event") if isinstance(payload.get("event"), dict) else payload
+        object_type = (event.get("object_type") or "").lower()
+        event_data = event.get("data") if isinstance(event.get("data"), dict) else None
+        opp_id = event.get("object_id") or (event_data.get("id") if event_data else None)
+
+        if object_type and object_type != "opportunity":
+            return jsonify({"ok": True, "status": "ignored", "object_type": object_type}), 200
+
+        if not opp_id:
+            return jsonify({"ok": True, "status": "ignored", "reason": "missing_object_id"}), 200
+
+        try:
+            result = close_notes_sync.sync_single_opportunity_note(opp_id, event_data=event_data)
+            return jsonify({"ok": True, **result}), 200
+        except Exception as exc:  # noqa: BLE001
+            print(f"[close-notes-webhook] Error procesando {opp_id}: {exc}")
+            # Devolver 200 para evitar que Close pause el webhook por un error transitorio
+            return jsonify({"ok": False, "opp_id": opp_id, "error": str(exc)}), 200

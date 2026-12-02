@@ -456,6 +456,23 @@ def sync_commercial_dashboard_cache():
     return f"Dashboard comercial sincronizado ({', '.join(warmed)})"
 
 
+def sync_close_opportunity_notes():
+    """Asegura el webhook en tiempo real de Close CRM y sincroniza notas desfasadas de Opportunities."""
+    from services import close_notes_sync
+
+    parts = []
+    try:
+        wh_msg = close_notes_sync.ensure_close_webhook_registered()
+        if wh_msg:
+            parts.append(wh_msg)
+    except Exception as exc:  # noqa: BLE001
+        parts.append(f"Webhook Close aviso: {exc}")
+
+    sync_msg = close_notes_sync.sync_all_opportunity_notes()
+    parts.append(sync_msg)
+    return " | ".join(parts)
+
+
 def run_all():
     """Ejecuta todas las fuentes. Devuelve lista de mensajes."""
     if not _lock.acquire(blocking=False):
@@ -465,6 +482,7 @@ def run_all():
         # Sincronizamos primero las plataformas de envío (CC e Instantly),
         # y luego Gmail para que pueda detectar respuestas de las campañas recién actualizadas
         sources = (
+            ("close_opportunity_notes", sync_close_opportunity_notes),
             ("commercial_dashboard", sync_commercial_dashboard_cache),
             ("constantcontact", sync_constantcontact_campaigns),
             ("instantly", sync_instantly_campaigns),
@@ -512,6 +530,15 @@ def start_scheduler():
         now_local = datetime.now(timezone(timedelta(hours=-5)))
         return now_local.weekday() < 5 and 7 <= now_local.hour < 19
 
+    def _bootstrap_close_notes():
+        if stop.wait(15):
+            return
+        try:
+            msg = sync_close_opportunity_notes()
+            print(f"[close-notes-bootstrap] {msg}")
+        except Exception as e:
+            print(f"[close-notes-bootstrap] Error: {e}")
+
     def loop():
         if stop.wait(delay):  # Esperar 2 minutos para permitir arranque y health check limpios
             return
@@ -524,5 +551,6 @@ def start_scheduler():
             if stop.wait(minutes * 60):
                 return
 
+    threading.Thread(target=_bootstrap_close_notes, daemon=True, name="close-notes-bootstrap").start()
     threading.Thread(target=loop, daemon=True, name="sync-scheduler").start()
     return stop

@@ -16,7 +16,7 @@ import db
 ROLES = ("admin", "lector")
 
 # Rutas que no requieren sesión iniciada
-PUBLIC_ENDPOINTS = {"login", "static", "preview_login"}
+PUBLIC_ENDPOINTS = {"login", "static", "preview_login", "close_opportunity_notes_webhook"}
 
 
 def get_serializer():
