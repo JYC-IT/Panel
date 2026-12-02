@@ -13,11 +13,10 @@ KP_OUTCOME_ID = "outcome_033WrVULhq3NJjJSQLPgxg"
 KP_METRIC_KEY = f"outcome.{KP_OUTCOME_ID}.count"
 CALLS_METRIC_KEY = "calls.outbound.all.count"
 
-# Asesores comerciales del equipo JYC activos (10 asesores seleccionados)
+# Asesores comerciales del equipo JYC activos (9 asesores seleccionados)
 DEFAULT_AGENT_EMAILS = [
     "hbonilla@jycexports.com",     # Hernán Bonilla
     "solutions@jycexports.com",    # Juan Abuchaibe
-    "plastics@jycmachinery.com",   # Juan Arango
     "jcordoba@jycexports.com",     # Juan Córdoba
     "jp@jycmedical.com",           # Julián Prado
     "mpolanco@jycexports.com",     # Mariana Polanco
@@ -31,6 +30,7 @@ DEFAULT_AGENT_EMAILS = [
 # Usuarios inactivos o no comerciales que deben excluirse de reportes
 EXCLUDED_EMAILS = {
     "rvelez@jycmedical.com",       # Rod Vélez (desvinculado)
+    "plastics@jycmachinery.com",   # Juan Arango (retirado del reporte)
     "ccordoba@jycexports.com",     # Carlos Córdoba
     "ccordoba@equipmentjyc.com",
     "support@jycequipment.com",    # Support Team

@@ -38,7 +38,6 @@ COMMERCIAL_TEAM = [
     {"id": "user_fFN8XRtibi7NPtCPiZSM6Z5cHmw87PYKDJ8Xg6tYv4D", "name": "Roy Jones", "email": "rjones@jycexports.com"},
     {"id": "user_7cXDrv9AKnoVTSOnXBJo2oYXmUrFRDG40sIYVhmDwHA", "name": "John Abbey", "email": "solutions@jycexports.com"},
     {"id": "user_n1y0yxmKit3rxkJlxhKZXFxEvG4y4G7C4cr4GPypUTx", "name": "Sebastian Jordan", "email": "sjordan@jycmachinery.com"},
-    {"id": "user_BZhhrwAL2irTmKaPIntbraEWoINZrcYpKlGUUXsfwcV", "name": "Juan Arango", "email": "plastics@jycmachinery.com"},
     {"id": "user_piUkoIPqMs7i1Lm3vdc2c2pE3lPjU3cCRvrmvxMonGy", "name": "Julian Prado", "email": "jp@jycmedical.com"},
     {"id": "user_ESOupvkhojB5X4SkkJ20Nv05U2Klc0ImoRgS4Hwbwms", "name": "Juan Cordoba", "email": "jcordoba@jycexports.com"},
     {"id": "user_ULEg0N4kupqyHqCSEkuQTlNynkooy2ZaFaSvPLS92sB", "name": "Laura Herrera", "email": "manager@jycexports.com"},
@@ -51,7 +50,6 @@ HERNAN_TEAM_IDS = {
     "user_QrLrTvgnGNQRS7AMKX2EuCFrZKvqgKmIUloYX1TkRQd",  # Mariana Polanco
     "user_fFN8XRtibi7NPtCPiZSM6Z5cHmw87PYKDJ8Xg6tYv4D",  # Roy Jones
     "user_7cXDrv9AKnoVTSOnXBJo2oYXmUrFRDG40sIYVhmDwHA",  # John Abbey
-    "user_BZhhrwAL2irTmKaPIntbraEWoINZrcYpKlGUUXsfwcV",  # Juan Arango
     "user_ULEg0N4kupqyHqCSEkuQTlNynkooy2ZaFaSvPLS92sB",  # Laura Herrera
     "user_Q5jZI0JEzMBhQ5jnPYGP3L26rEZkMV5plxlsQBlzloc",  # Juliana Perez
 }
@@ -106,15 +104,6 @@ COMMERCIAL_SCHEDULES = {
     },
     "user_n1y0yxmKit3rxkJlxhKZXFxEvG4y4G7C4cr4GPypUTx": {  # Sebastian Jordan
         "name": "Sebastian Jordan",
-        "default": [
-            (dt_time(8, 0), dt_time(11, 50)),
-            (dt_time(13, 0), dt_time(14, 35)),
-            (dt_time(14, 45), dt_time(17, 0))
-        ],
-        "schedule_label": "8:00 AM - 5:00 PM (Alm: 11:50-1:00 | Pausa: 2:35-2:45)"
-    },
-    "user_BZhhrwAL2irTmKaPIntbraEWoINZrcYpKlGUUXsfwcV": {  # Juan Arango
-        "name": "Juan Arango",
         "default": [
             (dt_time(8, 0), dt_time(11, 50)),
             (dt_time(13, 0), dt_time(14, 35)),
@@ -524,7 +513,7 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
     if not start_date:
         start_date = today.isoformat()
 
-    cache_key = f"comm_dash_v5_{start_date}_{end_date}"
+    cache_key = f"comm_dash_v6_{start_date}_{end_date}"
     now_ts = time.time()
     if not force_refresh:
         if cache_key in _DASHBOARD_CACHE:
@@ -609,7 +598,7 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
                         "date_created__lte": end_iso,
                         "_limit": 100,
                         "_skip": skip,
-                        "_fields": "id,user_id,user_name,lead_name,pipeline_id,pipeline_name,status_label,value,date_created",
+                        "_fields": "id,user_id,user_name,lead_id,lead_name,pipeline_id,pipeline_name,status_label,value,note,date_created",
                     },
                     timeout=20
                 )
@@ -634,11 +623,13 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
                         "id": opp.get("id"),
                         "user_id": uid,
                         "user_name": opp.get("user_name"),
+                        "lead_id": opp.get("lead_id"),
                         "lead_name": opp.get("lead_name") or "Sin Empresa",
                         "pipeline_name": opp.get("pipeline_name") or pipe_type,
                         "pipeline_type": pipe_type,
                         "status_label": opp.get("status_label") or "Activo",
                         "value": val,
+                        "note": (opp.get("note") or "").strip(),
                         "date_created": opp.get("date_created")
                     })
                 if not r.json().get("has_more") or len(data) < 100:

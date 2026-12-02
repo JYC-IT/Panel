@@ -728,7 +728,6 @@ def _seed_weekly_kpis(conn):
         (30, "user_ESOupvkhojB5X4SkkJ20Nv05U2Klc0ImoRgS4Hwbwms", "Juan Cordoba", 133, 6, 4.51),
         (30, "user_Q5jZI0JEzMBhQ5jnPYGP3L26rEZkMV5plxlsQBlzloc", "Juliana Perez", 122, 6, 4.92),
         (30, "user_n1y0yxmKit3rxkJlxhKZXFxEvG4y4G7C4cr4GPypUTx", "Sebastian Jordan", 178, 0, 0.0),
-        (30, "user_BZhhrwAL2irTmKaPIntbraEWoINZrcYpKlGUUXsfwcV", "Juan Arango", 2, 0, 0.0),
     ]
     conn.executemany(
         """INSERT INTO weekly_agent_kpis
