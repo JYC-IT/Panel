@@ -315,8 +315,8 @@ def _resolve_lead_names(lead_ids, auth):
     if not missing or not auth:
         return names_map
 
-    # Priorizar hasta 25 leads faltantes para evitar 429 de rate limit en Close CRM
-    to_fetch = missing[:25]
+    # Priorizar hasta 60 leads faltantes para evitar 429 de rate limit en Close CRM
+    to_fetch = missing[:60]
 
     def _fetch_one(lid):
         try:
@@ -513,7 +513,7 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
     if not start_date:
         start_date = today.isoformat()
 
-    cache_key = f"comm_dash_v6_{start_date}_{end_date}"
+    cache_key = f"comm_dash_v7_{start_date}_{end_date}"
     now_ts = time.time()
     if not force_refresh:
         if cache_key in _DASHBOARD_CACHE:
@@ -881,9 +881,16 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
                         "duration_human": dur_human,
                         "phone": c.get("remote_phone_formatted") or c.get("remote_phone") or "-",
                         "lead_id": c.get("lead_id"),
-                        "lead_name": c.get("lead_name") or "Sin Lead",
+                        "lead_name": c.get("lead_name") or ("Ver Lead en Close" if c.get("lead_id") else "Sin Lead"),
                         "is_kp": is_kp,
-                        "outcome_label": "Live KP Talk" if is_kp else ("Contestada" if dur_sec > 0 else "Sin Respuesta"),
+                        "disposition": c.get("disposition") or "",
+                        "outcome_label": (
+                            "Live KP Talk" if is_kp else
+                            ("Ocupado" if c.get("disposition") == "busy" else
+                            ("Bloqueado" if c.get("disposition") == "blocked" else
+                            ("Buzón de Voz" if c.get("disposition") == "voicemail" else
+                            ("Contestada" if dur_sec > 0 else "Sin Respuesta"))))
+                        ),
                         "close_url": f"https://app.close.com/lead/{c.get('lead_id')}/" if c.get("lead_id") else "https://app.close.com/",
                         "dt_sort": dt_local,
                     })
@@ -1366,6 +1373,12 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
             needed_lead_ids.append(g["lead_id_before"])
         if g.get("lead_id_after") and str(g.get("lead_after", "")).startswith("lead_"):
             needed_lead_ids.append(g["lead_id_after"])
+    for uid, ucalls in call_gaps.get("calls_by_user", {}).items():
+        ucalls.sort(key=lambda x: x["dt_sort"], reverse=True)
+        for call in ucalls[:30]:
+            lid = call.get("lead_id")
+            if lid and (not call.get("lead_name") or call.get("lead_name") in ("Sin Lead", "Ver Lead en Close") or str(call.get("lead_name")).startswith("lead_")):
+                needed_lead_ids.append(lid)
 
     lead_names_map = _resolve_lead_names(needed_lead_ids, auth)
     for c in call_gaps.get("kp_calls", []):

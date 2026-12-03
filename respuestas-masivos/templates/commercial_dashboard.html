@@ -1684,6 +1684,12 @@ setInterval(function() {
                 <td style="padding: 7px 10px; text-align: center;">
                   {% if call.is_kp %}
                     <span class="badge" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; font-weight: 800;">Live KP Talk</span>
+                  {% elif call.disposition == 'busy' %}
+                    <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a;">Ocupado</span>
+                  {% elif call.disposition == 'blocked' %}
+                    <span class="badge" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;">Bloqueado</span>
+                  {% elif call.disposition == 'voicemail' %}
+                    <span class="badge" style="background: #f1f5f9; color: #475569;">Buzón</span>
                   {% elif call.duration > 0 %}
                     <span class="badge" style="background: #ecfdf5; color: #047857;">Contestada</span>
                   {% else %}
