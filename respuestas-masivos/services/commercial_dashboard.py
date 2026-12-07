@@ -1893,16 +1893,17 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
     }
 
     today_str = date.today().isoformat()
-    # Cache por 30 dias para periodos pasados historicos; 5 minutos para el rango actual
-    cache_ttl = 86400 * 30 if end_date < today_str else 300
-
-    if len(_DASHBOARD_CACHE) >= 2:
-        _DASHBOARD_CACHE.clear()
-    _DASHBOARD_CACHE[cache_key] = {
-        "data": result,
-        "expires_at": time.time() + cache_ttl
-    }
-    db.save_cached_dashboard(cache_key, result, cache_ttl)
+    # Cache por 30 dias para periodos pasados historicos; 5 minutos para el rango actual.
+    # No guardar en cache si total_calls == 0 para evitar congelar fallos transitorios de red/SSL.
+    if tot_calls > 0 or tot_all_kps > 0 or tot_opps > 0:
+        cache_ttl = 86400 * 30 if end_date < today_str else 300
+        if len(_DASHBOARD_CACHE) >= 2:
+            _DASHBOARD_CACHE.clear()
+        _DASHBOARD_CACHE[cache_key] = {
+            "data": result,
+            "expires_at": time.time() + cache_ttl
+        }
+        db.save_cached_dashboard(cache_key, result, cache_ttl)
 
     # Liberar memoria de estructuras intermedias
     import gc
