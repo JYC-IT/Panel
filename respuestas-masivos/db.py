@@ -631,8 +631,9 @@ def _seed_weekly_kpis(conn):
         (27, "Week 27*", "Nov 2 - 6", 238, 384, 622, 3300, 66, 413, 10.61, "+10 EKP - Opens reales humanos sin bots", 169842, 317, 0, 170159, 32596, 4.35, 0, 622, 7409),
         (28, "Week 28", "Nov 9 - 13", 480, 696, 1176, 3300, 115, 413, 9.78, "", 146708, 328, 0, 147036, 56269, 5.78, 0, 1176, 8503),
         (29, "Week 29", "Nov 16 - 20", 1099, 845, 1944, 3300, 144, 413, 7.41, "", 41561, 206, 0, 41767, 8543, 5.86, 0, 1944, 2449),
-        (30, "Week 30*", "Nov 23 - 27", 870, 788, 1658, 3300, 103, 413, 6.21, "Thanksgiving Jueves 26 EE.UU. (1 KP/lead/dia)", 0, 0, 0, 0, 5, 0.0, 0, 1658, 1),
-        (31, "Week 31", "Nov 30 - Dec 4", 759, 1037, 1796, 3300, 109, 413, 6.07, "", 0, 77, 0, 77, 1, 2.6, 0, 1796, 2),
+        (30, "Week 30*", "Nov 23 - 27", 869, 787, 1656, 3300, 101, 413, 6.10, "Thanksgiving Jueves 26 EE.UU. (1 KP/lead/dia)", 0, 0, 0, 0, 5, 0.0, 0, 1656, 1),
+        (31, "Week 31", "Nov 30 - Dic 4", 759, 1037, 1796, 3300, 109, 413, 6.07, "", 0, 77, 0, 77, 1, 2.6, 0, 1796, 2),
+        (32, "Week 32", "Dic 7 - 11", 658, 997, 1655, 3300, 104, 413, 6.28, "", 0, 0, 0, 0, 0, 0.0, 0, 1655, 0),
     ]
 
     conn.executemany(
@@ -644,23 +645,23 @@ def _seed_weekly_kpis(conn):
         weeks_data,
     )
 
-    # Actualizar metas semanales: 3,300 llamadas (5 TC x 120 + 1 MT x 60 = 660/día x 5) y 413 KPs (5 TC x 15 + 1 MT x 7.5 = 82.5/día x 5)
+    # Actualizar metas semanales: 3,300 llamadas (5 tiempo completo + 1 medio tiempo) y 413 KPs
     conn.execute("UPDATE weekly_team_kpis SET kps_goal = 413 WHERE week_number >= 27 AND kps_goal IN (125, 450)")
     conn.execute("UPDATE weekly_team_kpis SET calls_goal = 3300 WHERE week_number >= 27 AND calls_goal IN (2000, 3600)")
 
-    # Asegurar que la Semana 30 tenga las cifras consolidadas completas del 23 al 27 de noviembre
+    # Asegurar que la Semana 30 tenga las cifras exactas consolidadas de Close CRM (Nov 23 - 27)
     conn.execute("""
         UPDATE weekly_team_kpis
         SET week_label = 'Week 30*',
             date_range = 'Nov 23 - 27',
-            am_calls = 870,
-            pm_calls = 788,
-            total_calls = 1658,
-            close_crm_calls = 1658,
-            kps = 103,
-            effectiveness_rate = 6.21,
+            am_calls = 869,
+            pm_calls = 787,
+            total_calls = 1656,
+            close_crm_calls = 1656,
+            kps = 101,
+            effectiveness_rate = 6.10,
             notes = 'Thanksgiving Jueves 26 EE.UU. (1 KP/lead/dia)'
-        WHERE week_number = 30 AND (total_calls < 1658 OR kps < 100)
+        WHERE week_number = 30
     """)
 
     # Asegurar que la Semana 28 tenga los envíos reales de Constant Contact y métricas registradas
@@ -713,16 +714,36 @@ def _seed_weekly_kpis(conn):
         (27, "user_TcBTZtqa1UlOlFQyDlhLJzEywClWo3CTQwXt2OREF2e", "Hernan Bonilla", 70, 19, 27.14),
         (27, "user_ESOupvkhojB5X4SkkJ20Nv05U2Klc0ImoRgS4Hwbwms", "Juan Cordoba", 12, 0, 0.0),
         (27, "user_BZhhrwAL2irTmKaPIntbraEWoINZrcYpKlGUUXsfwcV", "Juan Arango", 0, 0, 0.0),
-        # Semana 30 (Nov 23 - 27)
-        (30, "user_fFN8XRtibi7NPtCPiZSM6Z5cHmw87PYKDJ8Xg6tYv4D", "Roy Jones", 252, 33, 13.1),
-        (30, "user_ULEg0N4kupqyHqCSEkuQTlNynkooy2ZaFaSvPLS92sB", "Laura Herrera", 295, 18, 6.1),
-        (30, "user_QrLrTvgnGNQRS7AMKX2EuCFrZKvqgKmIUloYX1TkRQd", "Mariana Polanco", 343, 12, 3.5),
-        (30, "user_TcBTZtqa1UlOlFQyDlhLJzEywClWo3CTQwXt2OREF2e", "Hernan Bonilla", 84, 10, 11.9),
-        (30, "user_7cXDrv9AKnoVTSOnXBJo2oYXmUrFRDG40sIYVhmDwHA", "John Abbey", 202, 10, 4.95),
-        (30, "user_piUkoIPqMs7i1Lm3vdc2c2pE3lPjU3cCRvrmvxMonGy", "Julian Prado", 117, 8, 6.84),
-        (30, "user_ESOupvkhojB5X4SkkJ20Nv05U2Klc0ImoRgS4Hwbwms", "Juan Cordoba", 133, 6, 4.51),
-        (30, "user_Q5jZI0JEzMBhQ5jnPYGP3L26rEZkMV5plxlsQBlzloc", "Juliana Perez", 122, 6, 4.92),
-        (30, "user_n1y0yxmKit3rxkJlxhKZXFxEvG4y4G7C4cr4GPypUTx", "Sebastian Jordan", 178, 0, 0.0),
+        # Semana 30 (Nov 23 - 27) — exacto Close CRM (1,656 llamadas / 101 KPs)
+        (30, "user_QrLrTvgnGNQRS7AMKX2EuCFrZKvqgKmIUloYX1TkRQd", "Mariana Polanco", 336, 14, 4.17),
+        (30, "user_ULEg0N4kupqyHqCSEkuQTlNynkooy2ZaFaSvPLS92sB", "Laura Herrera", 290, 18, 6.21),
+        (30, "user_fFN8XRtibi7NPtCPiZSM6Z5cHmw87PYKDJ8Xg6tYv4D", "Roy Jones", 247, 29, 11.74),
+        (30, "user_7cXDrv9AKnoVTSOnXBJo2oYXmUrFRDG40sIYVhmDwHA", "John Abbey", 200, 10, 5.0),
+        (30, "user_n1y0yxmKit3rxkJlxhKZXFxEvG4y4G7C4cr4GPypUTx", "Sebastian Jordan", 173, 0, 0.0),
+        (30, "user_ESOupvkhojB5X4SkkJ20Nv05U2Klc0ImoRgS4Hwbwms", "Juan Cordoba", 126, 6, 4.76),
+        (30, "user_Q5jZI0JEzMBhQ5jnPYGP3L26rEZkMV5plxlsQBlzloc", "Juliana Perez", 120, 6, 5.0),
+        (30, "user_piUkoIPqMs7i1Lm3vdc2c2pE3lPjU3cCRvrmvxMonGy", "Julian Prado", 111, 8, 7.21),
+        (30, "user_TcBTZtqa1UlOlFQyDlhLJzEywClWo3CTQwXt2OREF2e", "Hernan Bonilla", 53, 10, 18.87),
+        # Semana 31 (Nov 30 - Dic 4) — exacto Close CRM (1,796 llamadas / 109 KPs)
+        (31, "user_QrLrTvgnGNQRS7AMKX2EuCFrZKvqgKmIUloYX1TkRQd", "Mariana Polanco", 408, 12, 2.94),
+        (31, "user_ULEg0N4kupqyHqCSEkuQTlNynkooy2ZaFaSvPLS92sB", "Laura Herrera", 357, 14, 3.92),
+        (31, "user_fFN8XRtibi7NPtCPiZSM6Z5cHmw87PYKDJ8Xg6tYv4D", "Roy Jones", 251, 33, 13.15),
+        (31, "user_Q5jZI0JEzMBhQ5jnPYGP3L26rEZkMV5plxlsQBlzloc", "Juliana Perez", 215, 18, 8.37),
+        (31, "user_7cXDrv9AKnoVTSOnXBJo2oYXmUrFRDG40sIYVhmDwHA", "John Abbey", 174, 12, 6.9),
+        (31, "user_n1y0yxmKit3rxkJlxhKZXFxEvG4y4G7C4cr4GPypUTx", "Sebastian Jordan", 135, 0, 0.0),
+        (31, "user_TcBTZtqa1UlOlFQyDlhLJzEywClWo3CTQwXt2OREF2e", "Hernan Bonilla", 113, 15, 13.27),
+        (31, "user_piUkoIPqMs7i1Lm3vdc2c2pE3lPjU3cCRvrmvxMonGy", "Julian Prado", 107, 5, 4.67),
+        (31, "user_ESOupvkhojB5X4SkkJ20Nv05U2Klc0ImoRgS4Hwbwms", "Juan Cordoba", 36, 0, 0.0),
+        # Semana 32 (Dic 7 - 11) — exacto Close CRM (1,655 llamadas / 104 KPs)
+        (32, "user_QrLrTvgnGNQRS7AMKX2EuCFrZKvqgKmIUloYX1TkRQd", "Mariana Polanco", 377, 10, 2.65),
+        (32, "user_ULEg0N4kupqyHqCSEkuQTlNynkooy2ZaFaSvPLS92sB", "Laura Herrera", 367, 17, 4.63),
+        (32, "user_fFN8XRtibi7NPtCPiZSM6Z5cHmw87PYKDJ8Xg6tYv4D", "Roy Jones", 274, 34, 12.41),
+        (32, "user_Q5jZI0JEzMBhQ5jnPYGP3L26rEZkMV5plxlsQBlzloc", "Juliana Perez", 195, 10, 5.13),
+        (32, "user_7cXDrv9AKnoVTSOnXBJo2oYXmUrFRDG40sIYVhmDwHA", "John Abbey", 195, 16, 8.21),
+        (32, "user_piUkoIPqMs7i1Lm3vdc2c2pE3lPjU3cCRvrmvxMonGy", "Julian Prado", 158, 9, 5.7),
+        (32, "user_TcBTZtqa1UlOlFQyDlhLJzEywClWo3CTQwXt2OREF2e", "Hernan Bonilla", 58, 8, 13.79),
+        (32, "user_n1y0yxmKit3rxkJlxhKZXFxEvG4y4G7C4cr4GPypUTx", "Sebastian Jordan", 31, 0, 0.0),
+        (32, "user_ESOupvkhojB5X4SkkJ20Nv05U2Klc0ImoRgS4Hwbwms", "Juan Cordoba", 0, 0, 0.0),
     ]
     conn.executemany(
         """INSERT INTO weekly_agent_kpis
@@ -735,6 +756,8 @@ def _seed_weekly_kpis(conn):
                effectiveness=excluded.effectiveness""",
         w27_w30_agents,
     )
+    # Limpiar Juan Arango de semanas recientes
+    conn.execute("DELETE FROM weekly_agent_kpis WHERE user_id = 'user_BZhhrwAL2irTmKaPIntbraEWoINZrcYpKlGUUXsfwcV' AND week_number >= 30")
     prune_old_weekly_kpis(keep=4, conn=conn)
 
 
