@@ -1,4 +1,5 @@
 """Base de datos dual: PostgreSQL (Neon/Render vía DATABASE_URL) o SQLite local."""
+import json
 import os
 import re
 import sqlite3
