@@ -221,7 +221,7 @@
               <span style="font-weight:600;">{{ ag.name }}</span>
             </span>
             {% if ag.is_part_time %}
-              <span style="font-size:10px; font-weight:800; padding:1px 6px; border-radius:999px; background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;" title="Medio Tiempo (50%)">MT</span>
+              <span style="font-size:10px; font-weight:700; padding:1px 6px; border-radius:999px; background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;">Medio Tiempo</span>
             {% endif %}
           </label>
         {% endfor %}
@@ -229,8 +229,7 @@
 
       <div style="border-top:1px solid #e2e8f0; padding-top:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div class="kpi-dd-preview" style="font-size:11px; color:#475569; line-height:1.3;">
-          Meta: <strong>{{ "{:,}".format(dynamic_calls_goal) }}</strong> llam<br>
-          <strong>{{ "{:,}".format(dynamic_kps_goal) }}</strong> KPs ({{ team_goal_label }})
+          Meta: <strong>{{ "{:,}".format(dynamic_calls_goal) }}</strong> llam / <strong>{{ "{:,}".format(dynamic_kps_goal) }}</strong> KPs
         </div>
         <button type="submit" class="btn-executive primary" style="padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
           Aplicar
@@ -625,7 +624,7 @@
           <input name="kps" type="number" min="0" placeholder="85">
         </div>
         <div>
-          <label>Meta KPs (def: 413 para 5 TC + 1 MT)</label>
+          <label>Meta KPs (def: 413 semanal)</label>
           <input name="kps_goal" type="number" min="0" value="413">
         </div>
       </div>
@@ -992,7 +991,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         ctx.fillStyle = '#15803d';
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('Meta: ' + Number(yVal).toLocaleString() + ' (' + (data.team_goal_label || '5 TC + 1 MT') + ')', xAxis.right - 200, yPos - 6);
+        ctx.fillText('Meta semanal: ' + Number(yVal).toLocaleString() + ' llamadas', xAxis.right - 205, yPos - 6);
         ctx.restore();
 
         // Insignias con el total de llamadas arriba de cada barra apilada
@@ -1066,7 +1065,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         ctx.fillStyle = '#15803d';
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('Meta: ' + Number(yVal).toLocaleString() + ' (' + (data.team_goal_label || '5 TC + 1 MT') + ')', xAxis.right - 190, yPos - 6);
+        ctx.fillText('Meta semanal: ' + Number(yVal).toLocaleString() + ' KPs', xAxis.right - 175, yPos - 6);
         ctx.restore();
 
         // Insignias tipo píldora arriba de cada barra con KP y Efectividad
@@ -1279,10 +1278,9 @@ function updateKpiDropdownPreview(menuId) {
   var fte = ft + (0.5 * pt);
   var callsGoal = Math.round(fte * 120 * 5);
   var kpsGoal = Math.round(fte * 15 * 5);
-  var label = (ft > 0 && pt > 0) ? (ft + ' TC + ' + pt + ' MT') : (pt > 0 ? (pt + ' MT') : (ft + ' TC'));
   var preview = menu.querySelector('.kpi-dd-preview');
   if (preview) {
-    preview.innerHTML = 'Meta: <strong>' + callsGoal.toLocaleString() + '</strong> llam<br><strong>' + kpsGoal.toLocaleString() + '</strong> KPs (' + label + ')';
+    preview.innerHTML = 'Meta: <strong>' + callsGoal.toLocaleString() + '</strong> llam / <strong>' + kpsGoal.toLocaleString() + '</strong> KPs';
   }
 }
 

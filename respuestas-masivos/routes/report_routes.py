@@ -134,11 +134,11 @@ def register_report_routes(app):
         dynamic_calls_goal = int(round(effective_fte * commercial_dashboard.DAILY_GOAL_CALLS * 5))
         dynamic_kps_goal = int(round(effective_fte * commercial_dashboard.DAILY_GOAL_TOTAL_KPS * 5))
         if pt_count > 0 and ft_count > 0:
-            team_goal_label = f"{ft_count} TC + {pt_count} MT"
+            team_goal_label = f"{ft_count} tiempo completo + {pt_count} medio tiempo"
         elif pt_count > 0:
-            team_goal_label = f"{pt_count} MT"
+            team_goal_label = f"{pt_count} medio tiempo"
         else:
-            team_goal_label = f"{ft_count} TC"
+            team_goal_label = f"{ft_count} comercial" if ft_count == 1 else f"{ft_count} comerciales"
 
         # Recalcular totales semanales de llamadas y KPs según los comerciales seleccionados
         agents_by_week = db.get_agent_kpis_by_weeks([w["week_number"] for w in weekly_kpis])
