@@ -4,7 +4,7 @@ from flask import flash, redirect, render_template, request, url_for
 import auth
 import db
 from connectors import close_crm
-from services import report_performance
+from services import commercial_dashboard, report_performance
 
 
 def register_report_routes(app):
@@ -105,6 +105,66 @@ def register_report_routes(app):
         designated_agents = [u for u in all_users if u.get("is_designated")]
         agent_kpis = db.get_agent_kpis(selected_week)
 
+        # Catálogo de comerciales seleccionables para los KPIs semanales
+        kpi_agents_catalog = [
+            {
+                "id": u["id"],
+                "name": u["name"],
+                "email": u["email"],
+                "is_part_time": u["id"] in commercial_dashboard.PART_TIME_USER_IDS,
+                "in_hernan_team": u["id"] in commercial_dashboard.HERNAN_TEAM_IDS,
+            }
+            for u in commercial_dashboard.COMMERCIAL_TEAM
+        ]
+        valid_catalog_ids = {a["id"] for a in kpi_agents_catalog}
+        default_included_ids = [a["id"] for a in kpi_agents_catalog if a["in_hernan_team"]]
+        saved_included = db.get_kpi_included_user_ids(default_included_ids)
+        kpi_included_ids = [uid for uid in saved_included if uid in valid_catalog_ids]
+        if not kpi_included_ids:
+            kpi_included_ids = default_included_ids
+        included_set = set(kpi_included_ids)
+
+        # Metas dinámicas según comerciales seleccionados (tiempo completo vs medio tiempo)
+        ft_count = sum(1 for a in kpi_agents_catalog if a["id"] in included_set and not a["is_part_time"])
+        pt_count = sum(1 for a in kpi_agents_catalog if a["id"] in included_set and a["is_part_time"])
+        effective_fte = ft_count + (0.5 * pt_count)
+        daily_calls_sum = int(round(effective_fte * commercial_dashboard.DAILY_GOAL_CALLS))
+        daily_kps_raw = effective_fte * commercial_dashboard.DAILY_GOAL_TOTAL_KPS
+        daily_kps_sum = int(daily_kps_raw) if daily_kps_raw == int(daily_kps_raw) else round(daily_kps_raw, 1)
+        dynamic_calls_goal = int(round(effective_fte * commercial_dashboard.DAILY_GOAL_CALLS * 5))
+        dynamic_kps_goal = int(round(effective_fte * commercial_dashboard.DAILY_GOAL_TOTAL_KPS * 5))
+        if pt_count > 0 and ft_count > 0:
+            team_goal_label = f"{ft_count} TC + {pt_count} MT"
+        elif pt_count > 0:
+            team_goal_label = f"{pt_count} MT"
+        else:
+            team_goal_label = f"{ft_count} TC"
+
+        # Recalcular totales semanales de llamadas y KPs según los comerciales seleccionados
+        agents_by_week = db.get_agent_kpis_by_weeks([w["week_number"] for w in weekly_kpis])
+        for w in weekly_kpis:
+            w["calls_goal"] = dynamic_calls_goal
+            w["kps_goal"] = dynamic_kps_goal
+            wk_agents = agents_by_week.get(w["week_number"])
+            if wk_agents:
+                filtered_agents = [a for a in wk_agents if a.get("user_id") in included_set]
+                orig_total = int(w.get("am_calls") or 0) + int(w.get("pm_calls") or 0)
+                am_ratio = (int(w.get("am_calls") or 0) / orig_total) if orig_total > 0 else 0.5
+                crm_calls = sum(int(a.get("calls") or 0) for a in filtered_agents)
+                rc_calls = int(w.get("ringcentral_calls") or 0)
+                new_total = crm_calls + rc_calls
+                new_am = int(round(new_total * am_ratio)) if new_total > 0 else 0
+                new_pm = new_total - new_am
+                new_kps = sum(int(a.get("kps") or 0) for a in filtered_agents)
+                w["close_crm_calls"] = crm_calls
+                w["total_calls"] = new_total
+                w["am_calls"] = new_am
+                w["pm_calls"] = new_pm
+                w["kps"] = new_kps
+                w["effectiveness_rate"] = round(100.0 * new_kps / new_total, 2) if new_total else 0.0
+
+        agent_kpis = [a for a in agent_kpis if a.get("user_id") in included_set]
+
         # Preparamos estructuras de datos para las gráficas interactivas con Chart.js
         chart_data = {
             "weeks": [w["week_label"] for w in weekly_kpis],
@@ -115,6 +175,9 @@ def register_report_routes(app):
             "calls_goal": [w["calls_goal"] for w in weekly_kpis],
             "kps": [w["kps"] for w in weekly_kpis],
             "kps_goal": [w["kps_goal"] for w in weekly_kpis],
+            "dynamic_calls_goal": dynamic_calls_goal,
+            "dynamic_kps_goal": dynamic_kps_goal,
+            "team_goal_label": team_goal_label,
             "effectiveness": [w["effectiveness_rate"] for w in weekly_kpis],
             "outreach_cc": [w["outreach_emails_cc"] for w in weekly_kpis],
             "outreach_instantly": [w["outreach_emails_instantly"] for w in weekly_kpis],
@@ -145,8 +208,27 @@ def register_report_routes(app):
             designated_agents=designated_agents,
             all_users=all_users,
             agent_kpis=agent_kpis,
+            kpi_agents_catalog=kpi_agents_catalog,
+            kpi_included_ids=kpi_included_ids,
+            dynamic_calls_goal=dynamic_calls_goal,
+            dynamic_kps_goal=dynamic_kps_goal,
+            daily_calls_sum=daily_calls_sum,
+            daily_kps_sum=daily_kps_sum,
+            team_goal_label=team_goal_label,
             selected_week=selected_week or (agent_kpis[0]["week_number"] if agent_kpis else (weekly_kpis[-1]["week_number"] if weekly_kpis else 27)),
         )
+
+    @app.post("/weekly-report/kpi-agents")
+    @auth.login_required
+    def update_weekly_kpi_agents():
+        valid_ids = {u["id"] for u in commercial_dashboard.COMMERCIAL_TEAM}
+        selected = [uid for uid in request.form.getlist("user_ids") if uid in valid_ids]
+        if not selected:
+            flash("Debes seleccionar al menos un comercial para calcular los KPIs.", "err")
+            return redirect(url_for("weekly_report") + "#team-kpis")
+        db.set_kpi_included_user_ids(selected)
+        flash(f"Equipo de KPIs actualizado: {len(selected)} comercial(es) seleccionado(s).", "ok")
+        return redirect(url_for("weekly_report") + "#team-kpis")
 
     @app.post("/weekly-report/sync-close")
     @auth.admin_required

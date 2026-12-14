@@ -818,6 +818,42 @@ def get_agent_kpis(week_number=None):
         return [dict(r) for r in rows]
 
 
+def get_agent_kpis_by_weeks(week_numbers):
+    """Retorna un diccionario {week_number: [agent_rows]} para las semanas solicitadas."""
+    if not week_numbers:
+        return {}
+    placeholders = ",".join("?" * len(week_numbers))
+    exclude_sql = "AND name NOT LIKE '%Carlos%' AND user_id != 'user_Aa5pIAD0HQvnxk1hAMdvdBz3UAjW1NaVrKFMfJpmpaK' AND TRIM(name) != ''"
+    with get_conn() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM weekly_agent_kpis WHERE week_number IN ({placeholders}) {exclude_sql} ORDER BY calls DESC",
+            list(week_numbers),
+        ).fetchall()
+    grouped = {}
+    for r in rows:
+        d = dict(r)
+        grouped.setdefault(d["week_number"], []).append(d)
+    return grouped
+
+
+def get_kpi_included_user_ids(default_ids):
+    """Obtiene la lista de user_ids seleccionados para incluir en los KPIs semanales."""
+    raw = get_setting("weekly_kpi_included_users", "")
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list) and len(parsed) > 0:
+                return [str(x) for x in parsed]
+        except Exception:
+            pass
+    return list(default_ids)
+
+
+def set_kpi_included_user_ids(user_ids):
+    """Guarda la lista de user_ids seleccionados para los KPIs semanales."""
+    set_setting("weekly_kpi_included_users", json.dumps(list(user_ids)))
+
+
 def classify_campaign(c):
     """
     Clasifica automáticamente una campaña en su Línea de Negocio y Tipo de Intención (Venta vs Compra).

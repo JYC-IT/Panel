@@ -179,6 +179,54 @@
 </div>
 
 <!-- ======================================================== -->
+<!-- SELECTOR DE COMERCIALES INCLUIDOS EN KPIS -->
+<!-- ======================================================== -->
+<div id="team-kpis" class="panel" style="border-top:4px solid #0284c7; margin-bottom:20px; padding:16px 20px;">
+  <form id="kpiAgentsForm" method="post" action="{{ url_for('update_weekly_kpi_agents') }}">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div>
+        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#0f172a;">
+          Comerciales incluidos en los KPIs
+        </h3>
+        <div id="kpiAgentsPreview" style="font-size:12px; color:#475569; margin-top:2px;">
+          <strong>{{ kpi_included_ids|length }}</strong> seleccionados ({{ team_goal_label }}) &middot; Meta semanal: <strong>{{ "{:,}".format(dynamic_calls_goal) }}</strong> llamadas / <strong>{{ "{:,}".format(dynamic_kps_goal) }}</strong> KPs
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" class="btn-executive secondary" style="padding:5px 10px; font-size:12px;" onclick="selectKpiPreset('hernan')">
+          Equipo Hernán (6)
+        </button>
+        <button type="button" class="btn-executive secondary" style="padding:5px 10px; font-size:12px;" onclick="selectKpiPreset('all')">
+          Todos ({{ kpi_agents_catalog|length }})
+        </button>
+        <button type="submit" id="kpiAgentsSaveBtn" class="btn-executive primary" style="padding:6px 14px; font-size:12.5px;">
+          Aplicar Selección
+        </button>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+      {% for ag in kpi_agents_catalog %}
+        {% set is_on = ag.id in kpi_included_ids %}
+        <label class="kpi-agent-pill"
+               data-agent-id="{{ ag.id }}"
+               data-part-time="{{ '1' if ag.is_part_time else '0' }}"
+               data-hernan="{{ '1' if ag.in_hernan_team else '0' }}"
+               onclick="setTimeout(updateKpiAgentPills, 0)"
+               style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; cursor:pointer; user-select:none; transition:all 0.15s; border:1.5px solid {{ '#0284c7' if is_on else '#cbd5e1' }}; background:{{ '#0284c7' if is_on else '#f8fafc' }}; color:{{ '#ffffff' if is_on else '#64748b' }};">
+          <input type="checkbox" name="user_ids" value="{{ ag.id }}" {% if is_on %}checked{% endif %} style="display:none;">
+          <span class="pill-state-dot" style="display:inline-block; width:7px; height:7px; border-radius:50%; background:{{ '#86efac' if is_on else '#cbd5e1' }};"></span>
+          <span>{{ ag.name }}</span>
+          {% if ag.is_part_time %}
+            <span class="pill-mt-tag" style="font-size:10px; font-weight:800; padding:1px 5px; border-radius:999px; background:{{ 'rgba(255,255,255,0.22)' if is_on else '#e2e8f0' }}; color:{{ '#ffffff' if is_on else '#475569' }};" title="Medio Tiempo (50%)">MT</span>
+          {% endif %}
+        </label>
+      {% endfor %}
+    </div>
+  </form>
+</div>
+
+<!-- ======================================================== -->
 <!-- SECCIÓN 2: LLAMADAS DEL EQUIPO (TEAM CALLS - LAST 4 WEEKS) -->
 <!-- ======================================================== -->
 <div class="panel" style="border-top:4px solid #1e3a8a;">
@@ -190,7 +238,7 @@
       <p class="muted" style="margin:3px 0 0;">Llamadas matutinas (AM) vs vespertinas (PM) del equipo comercial</p>
     </div>
     <div style="background:#e0f2fe; border:1px solid #bae6fd; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#0369a1;">
-       Meta Semanal: 3,300 llamadas (5 TC × 120 + 1 MT × 60 = 660/día × 5 días)
+       Meta Semanal: {{ "{:,}".format(dynamic_calls_goal) }} llamadas ({{ team_goal_label }} · {{ daily_calls_sum }}/día × 5 días)
     </div>
   </div>
 
@@ -264,7 +312,7 @@
       <p class="muted" style="margin:3px 0 0;">Contactos Clave alcanzados (KPs) y Tasa de Efectividad (% = KPs / Llamadas)</p>
     </div>
     <div style="background:#dcfce7; border:1px solid #bbf7d0; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#15803d;">
-       Meta Semanal: 413 KPs (5 TC × 15 + 1 MT × 7.5 = 82.5/día × 5 días)
+       Meta Semanal: {{ "{:,}".format(dynamic_kps_goal) }} KPs ({{ team_goal_label }} · {{ daily_kps_sum }}/día × 5 días)
     </div>
   </div>
 
@@ -897,7 +945,7 @@ document.addEventListener("DOMContentLoaded", function() {
         y: {
           stacked: true,
           beginAtZero: true,
-          max: 4000,
+          max: Math.max(1000, Math.ceil((Math.max(data.dynamic_calls_goal || 3300, Math.max.apply(null, data.total_calls.concat([0]))) * 1.15) / 500) * 500),
           ticks: { callback: function(v) { return Number(v).toLocaleString(); } }
         }
       }
@@ -905,13 +953,13 @@ document.addEventListener("DOMContentLoaded", function() {
     plugins: [{
       id: 'callsGoalLineAndTotals',
       afterDraw: function(chart) {
-        var yVal = 3300;
+        var yVal = data.dynamic_calls_goal || 3300;
         var yAxis = chart.scales.y;
         var xAxis = chart.scales.x;
         var yPos = yAxis.getPixelForValue(yVal);
         var ctx = chart.ctx;
 
-        // Meta verde punteada (Goal: 3,300 para 5 TC + 1 MT)
+        // Meta verde punteada dinámica según comerciales seleccionados
         ctx.save();
         ctx.strokeStyle = '#15803d';
         ctx.lineWidth = 2.5;
@@ -923,7 +971,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         ctx.fillStyle = '#15803d';
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('Meta: 3,300 (5 TC + 1 MT)', xAxis.right - 175, yPos - 6);
+        ctx.fillText('Meta: ' + Number(yVal).toLocaleString() + ' (' + (data.team_goal_label || '5 TC + 1 MT') + ')', xAxis.right - 200, yPos - 6);
         ctx.restore();
 
         // Insignias con el total de llamadas arriba de cada barra apilada
@@ -971,7 +1019,7 @@ document.addEventListener("DOMContentLoaded", function() {
       scales: {
         y: {
           beginAtZero: true,
-          max: 500,
+          max: Math.max(150, Math.ceil((Math.max(data.dynamic_kps_goal || 413, Math.max.apply(null, data.kps.concat([0]))) * 1.15) / 50) * 50),
           ticks: { stepSize: 50 }
         }
       }
@@ -979,13 +1027,13 @@ document.addEventListener("DOMContentLoaded", function() {
     plugins: [{
       id: 'kpGoalLineAndLabels',
       afterDraw: function(chart) {
-        var yVal = 413;
+        var yVal = data.dynamic_kps_goal || 413;
         var yAxis = chart.scales.y;
         var xAxis = chart.scales.x;
         var yPos = yAxis.getPixelForValue(yVal);
         var ctx = chart.ctx;
 
-        // Línea verde de meta (Goal: 413 para 5 TC + 1 MT)
+        // Línea verde de meta dinámica según comerciales seleccionados
         ctx.save();
         ctx.strokeStyle = '#15803d';
         ctx.lineWidth = 2.5;
@@ -997,7 +1045,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         ctx.fillStyle = '#15803d';
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('Meta: 413 (5 TC + 1 MT)', xAxis.right - 165, yPos - 6);
+        ctx.fillText('Meta: ' + Number(yVal).toLocaleString() + ' (' + (data.team_goal_label || '5 TC + 1 MT') + ')', xAxis.right - 190, yPos - 6);
         ctx.restore();
 
         // Insignias tipo píldora arriba de cada barra con KP y Efectividad
@@ -1176,6 +1224,54 @@ document.addEventListener("DOMContentLoaded", function() {
     }]
   });
 });
+
+function updateKpiAgentPills() {
+  var pills = document.querySelectorAll('.kpi-agent-pill');
+  var ft = 0, pt = 0, total = 0;
+  pills.forEach(function(pill) {
+    var cb = pill.querySelector('input[type="checkbox"]');
+    var dot = pill.querySelector('.pill-state-dot');
+    var mt = pill.querySelector('.pill-mt-tag');
+    var isOn = cb && cb.checked;
+    if (isOn) {
+      total++;
+      if (pill.getAttribute('data-part-time') === '1') pt++; else ft++;
+      pill.style.background = '#0284c7';
+      pill.style.borderColor = '#0284c7';
+      pill.style.color = '#ffffff';
+      if (dot) dot.style.background = '#86efac';
+      if (mt) { mt.style.background = 'rgba(255,255,255,0.22)'; mt.style.color = '#ffffff'; }
+    } else {
+      pill.style.background = '#f8fafc';
+      pill.style.borderColor = '#cbd5e1';
+      pill.style.color = '#64748b';
+      if (dot) dot.style.background = '#cbd5e1';
+      if (mt) { mt.style.background = '#e2e8f0'; mt.style.color = '#475569'; }
+    }
+  });
+  var fte = ft + (0.5 * pt);
+  var callsGoal = Math.round(fte * 120 * 5);
+  var kpsGoal = Math.round(fte * 15 * 5);
+  var label = (ft > 0 && pt > 0) ? (ft + ' TC + ' + pt + ' MT') : (pt > 0 ? (pt + ' MT') : (ft + ' TC'));
+  var preview = document.getElementById('kpiAgentsPreview');
+  if (preview) {
+    preview.innerHTML = '<strong>' + total + '</strong> seleccionados (' + label + ') &middot; Meta semanal: <strong>' + callsGoal.toLocaleString() + '</strong> llamadas / <strong>' + kpsGoal.toLocaleString() + '</strong> KPs';
+  }
+}
+
+function selectKpiPreset(mode) {
+  var pills = document.querySelectorAll('.kpi-agent-pill');
+  pills.forEach(function(pill) {
+    var cb = pill.querySelector('input[type="checkbox"]');
+    if (!cb) return;
+    if (mode === 'all') {
+      cb.checked = true;
+    } else if (mode === 'hernan') {
+      cb.checked = (pill.getAttribute('data-hernan') === '1');
+    }
+  });
+  updateKpiAgentPills();
+}
 
 // Auto-actualización cada 5 minutos si no hay ningún modal abierto
 setInterval(function() {
