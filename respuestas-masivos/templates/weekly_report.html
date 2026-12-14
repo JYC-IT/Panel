@@ -178,58 +178,73 @@
   </div>
 </div>
 
-<!-- ======================================================== -->
-<!-- SELECTOR DE COMERCIALES INCLUIDOS EN KPIS -->
-<!-- ======================================================== -->
-<div id="team-kpis" class="panel" style="border-top:4px solid #0284c7; margin-bottom:20px; padding:16px 20px;">
-  <form id="kpiAgentsForm" method="post" action="{{ url_for('update_weekly_kpi_agents') }}">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-      <div>
-        <h3 style="margin:0; font-size:15.5px; font-weight:800; color:#0f172a;">
-          Comerciales incluidos en los KPIs
-        </h3>
-        <div id="kpiAgentsPreview" style="font-size:12px; color:#475569; margin-top:2px;">
-          <strong>{{ kpi_included_ids|length }}</strong> seleccionados ({{ team_goal_label }}) &middot; Meta semanal: <strong>{{ "{:,}".format(dynamic_calls_goal) }}</strong> llamadas / <strong>{{ "{:,}".format(dynamic_kps_goal) }}</strong> KPs
+{% macro kpi_agents_dropdown(menu_id) %}
+<div class="kpi-dropdown-wrap" style="position:relative; display:inline-block;">
+  <button type="button"
+          class="btn-executive secondary"
+          onclick="toggleKpiDropdown('{{ menu_id }}', event)"
+          style="padding:5px 10px; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:5px; background:#ffffff; border:1px solid #cbd5e1; color:#1e293b; border-radius:8px; cursor:pointer;"
+          title="Elegir qué comerciales incluir en llamadas y KPs">
+    <svg style="width:13px; height:13px; color:#0284c7;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+    <span>Comerciales ({{ kpi_included_ids|length }}/{{ kpi_agents_catalog|length }})</span>
+    <svg style="width:12px; height:12px; color:#64748b;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+    </svg>
+  </button>
+
+  <div id="{{ menu_id }}" class="kpi-dropdown-menu" style="display:none; position:absolute; right:0; top:calc(100% + 6px); z-index:60; width:275px; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; box-shadow:0 12px 28px rgba(15,23,42,0.16); padding:12px; text-align:left;" onclick="event.stopPropagation()">
+    <form method="post" action="{{ url_for('update_weekly_kpi_agents') }}">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #e2e8f0;">
+        <span style="font-size:12px; font-weight:800; color:#0f172a;">Elegir comerciales</span>
+        <div style="display:flex; gap:8px; font-size:11px;">
+          <a href="javascript:void(0)" onclick="selectKpiDropdownPreset('{{ menu_id }}', 'hernan')" style="color:#0284c7; font-weight:700; text-decoration:none;">Equipo (6)</a>
+          <span style="color:#cbd5e1;">|</span>
+          <a href="javascript:void(0)" onclick="selectKpiDropdownPreset('{{ menu_id }}', 'all')" style="color:#0284c7; font-weight:700; text-decoration:none;">Todos</a>
         </div>
       </div>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <button type="button" class="btn-executive secondary" style="padding:5px 10px; font-size:12px;" onclick="selectKpiPreset('hernan')">
-          Equipo Hernán (6)
-        </button>
-        <button type="button" class="btn-executive secondary" style="padding:5px 10px; font-size:12px;" onclick="selectKpiPreset('all')">
-          Todos ({{ kpi_agents_catalog|length }})
-        </button>
-        <button type="submit" id="kpiAgentsSaveBtn" class="btn-executive primary" style="padding:6px 14px; font-size:12.5px;">
-          Aplicar Selección
+
+      <div style="display:flex; flex-direction:column; gap:4px; max-height:240px; overflow-y:auto; margin-bottom:10px;">
+        {% for ag in kpi_agents_catalog %}
+          {% set is_on = ag.id in kpi_included_ids %}
+          <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 7px; border-radius:6px; cursor:pointer; font-size:12.5px; color:#1e293b; transition:background 0.12s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+            <span style="display:inline-flex; align-items:center; gap:8px;">
+              <input type="checkbox"
+                     name="user_ids"
+                     value="{{ ag.id }}"
+                     data-part-time="{{ '1' if ag.is_part_time else '0' }}"
+                     data-hernan="{{ '1' if ag.in_hernan_team else '0' }}"
+                     onchange="updateKpiDropdownPreview('{{ menu_id }}')"
+                     {% if is_on %}checked{% endif %}
+                     style="width:14px; height:14px; accent-color:#0284c7; cursor:pointer; margin:0;">
+              <span style="font-weight:600;">{{ ag.name }}</span>
+            </span>
+            {% if ag.is_part_time %}
+              <span style="font-size:10px; font-weight:800; padding:1px 6px; border-radius:999px; background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;" title="Medio Tiempo (50%)">MT</span>
+            {% endif %}
+          </label>
+        {% endfor %}
+      </div>
+
+      <div style="border-top:1px solid #e2e8f0; padding-top:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div class="kpi-dd-preview" style="font-size:11px; color:#475569; line-height:1.3;">
+          Meta: <strong>{{ "{:,}".format(dynamic_calls_goal) }}</strong> llam<br>
+          <strong>{{ "{:,}".format(dynamic_kps_goal) }}</strong> KPs ({{ team_goal_label }})
+        </div>
+        <button type="submit" class="btn-executive primary" style="padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer;">
+          Aplicar
         </button>
       </div>
-    </div>
-
-    <div style="display:flex; flex-wrap:wrap; gap:8px;">
-      {% for ag in kpi_agents_catalog %}
-        {% set is_on = ag.id in kpi_included_ids %}
-        <label class="kpi-agent-pill"
-               data-agent-id="{{ ag.id }}"
-               data-part-time="{{ '1' if ag.is_part_time else '0' }}"
-               data-hernan="{{ '1' if ag.in_hernan_team else '0' }}"
-               onclick="setTimeout(updateKpiAgentPills, 0)"
-               style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:12.5px; font-weight:700; cursor:pointer; user-select:none; transition:all 0.15s; border:1.5px solid {{ '#0284c7' if is_on else '#cbd5e1' }}; background:{{ '#0284c7' if is_on else '#f8fafc' }}; color:{{ '#ffffff' if is_on else '#64748b' }};">
-          <input type="checkbox" name="user_ids" value="{{ ag.id }}" {% if is_on %}checked{% endif %} style="display:none;">
-          <span class="pill-state-dot" style="display:inline-block; width:7px; height:7px; border-radius:50%; background:{{ '#86efac' if is_on else '#cbd5e1' }};"></span>
-          <span>{{ ag.name }}</span>
-          {% if ag.is_part_time %}
-            <span class="pill-mt-tag" style="font-size:10px; font-weight:800; padding:1px 5px; border-radius:999px; background:{{ 'rgba(255,255,255,0.22)' if is_on else '#e2e8f0' }}; color:{{ '#ffffff' if is_on else '#475569' }};" title="Medio Tiempo (50%)">MT</span>
-          {% endif %}
-        </label>
-      {% endfor %}
-    </div>
-  </form>
+    </form>
+  </div>
 </div>
+{% endmacro %}
 
 <!-- ======================================================== -->
 <!-- SECCIÓN 2: LLAMADAS DEL EQUIPO (TEAM CALLS - LAST 4 WEEKS) -->
 <!-- ======================================================== -->
-<div class="panel" style="border-top:4px solid #1e3a8a;">
+<div id="team-kpis" class="panel" style="border-top:4px solid #1e3a8a;">
   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
     <div>
       <h2 style="margin:0; font-size:19px; display:flex; align-items:center; gap:8px;">
@@ -237,8 +252,11 @@
       </h2>
       <p class="muted" style="margin:3px 0 0;">Llamadas matutinas (AM) vs vespertinas (PM) del equipo comercial</p>
     </div>
-    <div style="background:#e0f2fe; border:1px solid #bae6fd; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#0369a1;">
-       Meta Semanal: {{ "{:,}".format(dynamic_calls_goal) }} llamadas ({{ team_goal_label }} · {{ daily_calls_sum }}/día × 5 días)
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      {{ kpi_agents_dropdown('kpiAgentsMenuCalls') }}
+      <div style="background:#e0f2fe; border:1px solid #bae6fd; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#0369a1;">
+         Meta Semanal: {{ "{:,}".format(dynamic_calls_goal) }} llamadas ({{ team_goal_label }} · {{ daily_calls_sum }}/día × 5 días)
+      </div>
     </div>
   </div>
 
@@ -311,8 +329,11 @@
       </h2>
       <p class="muted" style="margin:3px 0 0;">Contactos Clave alcanzados (KPs) y Tasa de Efectividad (% = KPs / Llamadas)</p>
     </div>
-    <div style="background:#dcfce7; border:1px solid #bbf7d0; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#15803d;">
-       Meta Semanal: {{ "{:,}".format(dynamic_kps_goal) }} KPs ({{ team_goal_label }} · {{ daily_kps_sum }}/día × 5 días)
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      {{ kpi_agents_dropdown('kpiAgentsMenuKps') }}
+      <div style="background:#dcfce7; border:1px solid #bbf7d0; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#15803d;">
+         Meta Semanal: {{ "{:,}".format(dynamic_kps_goal) }} KPs ({{ team_goal_label }} · {{ daily_kps_sum }}/día × 5 días)
+      </div>
     </div>
   </div>
 
@@ -1225,52 +1246,57 @@ document.addEventListener("DOMContentLoaded", function() {
   });
 });
 
-function updateKpiAgentPills() {
-  var pills = document.querySelectorAll('.kpi-agent-pill');
-  var ft = 0, pt = 0, total = 0;
-  pills.forEach(function(pill) {
-    var cb = pill.querySelector('input[type="checkbox"]');
-    var dot = pill.querySelector('.pill-state-dot');
-    var mt = pill.querySelector('.pill-mt-tag');
-    var isOn = cb && cb.checked;
-    if (isOn) {
-      total++;
-      if (pill.getAttribute('data-part-time') === '1') pt++; else ft++;
-      pill.style.background = '#0284c7';
-      pill.style.borderColor = '#0284c7';
-      pill.style.color = '#ffffff';
-      if (dot) dot.style.background = '#86efac';
-      if (mt) { mt.style.background = 'rgba(255,255,255,0.22)'; mt.style.color = '#ffffff'; }
-    } else {
-      pill.style.background = '#f8fafc';
-      pill.style.borderColor = '#cbd5e1';
-      pill.style.color = '#64748b';
-      if (dot) dot.style.background = '#cbd5e1';
-      if (mt) { mt.style.background = '#e2e8f0'; mt.style.color = '#475569'; }
+function toggleKpiDropdown(menuId, evt) {
+  if (evt) evt.stopPropagation();
+  var target = document.getElementById(menuId);
+  if (!target) return;
+  var wasOpen = target.style.display === 'block';
+  document.querySelectorAll('.kpi-dropdown-menu').forEach(function(m) {
+    m.style.display = 'none';
+  });
+  if (!wasOpen) {
+    target.style.display = 'block';
+    updateKpiDropdownPreview(menuId);
+  }
+}
+
+document.addEventListener('click', function() {
+  document.querySelectorAll('.kpi-dropdown-menu').forEach(function(m) {
+    m.style.display = 'none';
+  });
+});
+
+function updateKpiDropdownPreview(menuId) {
+  var menu = document.getElementById(menuId);
+  if (!menu) return;
+  var cbs = menu.querySelectorAll('input[type="checkbox"][name="user_ids"]');
+  var ft = 0, pt = 0;
+  cbs.forEach(function(cb) {
+    if (cb.checked) {
+      if (cb.getAttribute('data-part-time') === '1') pt++; else ft++;
     }
   });
   var fte = ft + (0.5 * pt);
   var callsGoal = Math.round(fte * 120 * 5);
   var kpsGoal = Math.round(fte * 15 * 5);
   var label = (ft > 0 && pt > 0) ? (ft + ' TC + ' + pt + ' MT') : (pt > 0 ? (pt + ' MT') : (ft + ' TC'));
-  var preview = document.getElementById('kpiAgentsPreview');
+  var preview = menu.querySelector('.kpi-dd-preview');
   if (preview) {
-    preview.innerHTML = '<strong>' + total + '</strong> seleccionados (' + label + ') &middot; Meta semanal: <strong>' + callsGoal.toLocaleString() + '</strong> llamadas / <strong>' + kpsGoal.toLocaleString() + '</strong> KPs';
+    preview.innerHTML = 'Meta: <strong>' + callsGoal.toLocaleString() + '</strong> llam<br><strong>' + kpsGoal.toLocaleString() + '</strong> KPs (' + label + ')';
   }
 }
 
-function selectKpiPreset(mode) {
-  var pills = document.querySelectorAll('.kpi-agent-pill');
-  pills.forEach(function(pill) {
-    var cb = pill.querySelector('input[type="checkbox"]');
-    if (!cb) return;
+function selectKpiDropdownPreset(menuId, mode) {
+  var menu = document.getElementById(menuId);
+  if (!menu) return;
+  menu.querySelectorAll('input[type="checkbox"][name="user_ids"]').forEach(function(cb) {
     if (mode === 'all') {
       cb.checked = true;
     } else if (mode === 'hernan') {
-      cb.checked = (pill.getAttribute('data-hernan') === '1');
+      cb.checked = (cb.getAttribute('data-hernan') === '1');
     }
   });
-  updateKpiAgentPills();
+  updateKpiDropdownPreview(menuId);
 }
 
 // Auto-actualización cada 5 minutos si no hay ningún modal abierto
