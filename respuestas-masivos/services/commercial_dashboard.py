@@ -31,6 +31,11 @@ DAILY_GOAL_TOTAL_KPS = 15      # Mínimo 15 KPs diarios
 DAILY_GOAL_CALL_KPS = 8        # La mitad de esos KPs deben ser llamadas (mínimo 50% -> 8)
 DAILY_GOAL_OPPS = 5            # Mínimo 5 Oportunidades diarias
 
+# Asesores comerciales de medio tiempo (sus metas diarias y de período son el 50%)
+PART_TIME_USER_IDS = {
+    "user_Q5jZI0JEzMBhQ5jnPYGP3L26rEZkMV5plxlsQBlzloc",  # Juliana Perez
+}
+
 # Todos los asesores comerciales activos visibles para Administrador
 COMMERCIAL_TEAM = [
     {"id": "user_TcBTZtqa1UlOlFQyDlhLJzEywClWo3CTQwXt2OREF2e", "name": "Hernan Bonilla", "email": "hbonilla@jycexports.com"},
@@ -513,7 +518,7 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
     if not start_date:
         start_date = today.isoformat()
 
-    cache_key = f"comm_dash_v7_{start_date}_{end_date}"
+    cache_key = f"comm_dash_v8_{start_date}_{end_date}"
     now_ts = time.time()
     if not force_refresh:
         if cache_key in _DASHBOARD_CACHE:
@@ -1501,6 +1506,18 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
         uid = agent["id"]
         uact = activity_report.get(uid, {})
 
+        is_part_time = uid in PART_TIME_USER_IDS
+        goal_factor = 0.5 if is_part_time else 1.0
+        a_goal_calls = int(round(DAILY_GOAL_CALLS * goal_factor))
+        a_goal_kps = round(DAILY_GOAL_TOTAL_KPS * goal_factor, 1) if is_part_time else DAILY_GOAL_TOTAL_KPS
+        a_goal_call_kps = int(round(DAILY_GOAL_CALL_KPS * goal_factor))
+        a_goal_opps = round(DAILY_GOAL_OPPS * goal_factor, 1) if is_part_time else DAILY_GOAL_OPPS
+
+        a_target_calls = int(round(business_days * a_goal_calls))
+        a_target_kps = int(round(business_days * a_goal_kps))
+        a_target_call_kps = int(round(business_days * a_goal_call_kps))
+        a_target_opps = int(round(business_days * a_goal_opps))
+
         out_c = uact.get("calls.outbound.all.count", 0) or 0
         in_c = uact.get("calls.inbound.all.count", 0) or 0
         c_total = out_c + in_c
@@ -1585,10 +1602,10 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
             first_t_d = ucalls_day[0][0].strftime("%I:%M %p") if ucalls_day else "-"
             last_t_d = ucalls_day[-1][0].strftime("%I:%M %p") if ucalls_day else "-"
 
-            m_c = c_tot_d >= DAILY_GOAL_CALLS
-            m_k = tot_kps_d >= DAILY_GOAL_TOTAL_KPS
-            m_ck = l_kp_d >= DAILY_GOAL_CALL_KPS
-            m_o = o_tot_d >= DAILY_GOAL_OPPS
+            m_c = c_tot_d >= a_goal_calls
+            m_k = tot_kps_d >= a_goal_kps
+            m_ck = l_kp_d >= a_goal_call_kps
+            m_o = o_tot_d >= a_goal_opps
 
             st_class = "ok" if (m_c and m_k and m_o) else ("warning" if (m_c or m_k or m_o) else "danger")
             st_label = "Cumple Todo" if (m_c and m_k and m_o) else ("Parcial" if (m_c or m_k or m_o) else "Bajo Meta")
@@ -1619,13 +1636,13 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
                 "opps_purchase": o_p_d,
                 "opps_total": o_tot_d,
                 "met_calls": m_c,
-                "calls_pct": round(100.0 * c_tot_d / DAILY_GOAL_CALLS, 1),
+                "calls_pct": round(100.0 * c_tot_d / a_goal_calls, 1) if a_goal_calls else 0.0,
                 "met_kps": m_k,
-                "kps_pct": round(100.0 * tot_kps_d / DAILY_GOAL_TOTAL_KPS, 1),
+                "kps_pct": round(100.0 * tot_kps_d / a_goal_kps, 1) if a_goal_kps else 0.0,
                 "met_call_kps": m_ck,
-                "call_kps_pct": round(100.0 * l_kp_d / DAILY_GOAL_CALL_KPS, 1),
+                "call_kps_pct": round(100.0 * l_kp_d / a_goal_call_kps, 1) if a_goal_call_kps else 0.0,
                 "met_opps": m_o,
-                "opps_pct": round(100.0 * o_tot_d / DAILY_GOAL_OPPS, 1),
+                "opps_pct": round(100.0 * o_tot_d / a_goal_opps, 1) if a_goal_opps else 0.0,
                 "status_class": st_class,
                 "status_label": st_label,
             })
@@ -1636,16 +1653,16 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
         avg_call_kps_day = round(work_live_kp_sum / max(1, business_days), 1)
         avg_opps_day = round(work_opps_sum / max(1, business_days), 1)
 
-        # Cumplimiento contra metas del periodo
-        calls_pct = round(100.0 * c_total / period_target_calls, 1) if period_target_calls else 0.0
-        kps_pct = round(100.0 * all_kps / period_target_kps, 1) if period_target_kps else 0.0
-        call_kps_pct = round(100.0 * live_kp / period_target_call_kps, 1) if period_target_call_kps else 0.0
-        opps_pct = round(100.0 * op_total / period_target_opps, 1) if period_target_opps else 0.0
+        # Cumplimiento contra metas individuales del periodo (100% tiempo completo / 50% medio tiempo)
+        calls_pct = round(100.0 * c_total / a_target_calls, 1) if a_target_calls else 0.0
+        kps_pct = round(100.0 * all_kps / a_target_kps, 1) if a_target_kps else 0.0
+        call_kps_pct = round(100.0 * live_kp / a_target_call_kps, 1) if a_target_call_kps else 0.0
+        opps_pct = round(100.0 * op_total / a_target_opps, 1) if a_target_opps else 0.0
 
-        met_calls = c_total >= period_target_calls
-        met_kps = all_kps >= period_target_kps
-        met_call_kps = live_kp >= period_target_call_kps
-        met_opps = op_total >= period_target_opps
+        met_calls = c_total >= a_target_calls
+        met_kps = all_kps >= a_target_kps
+        met_call_kps = live_kp >= a_target_call_kps
+        met_opps = op_total >= a_target_opps
 
         # Estado global considerando llamadas, KPs y oportunidades
         met_count = sum([met_calls, met_kps, met_opps])
@@ -1682,6 +1699,15 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
             "id": uid,
             "name": agent["name"],
             "email": agent["email"],
+            "is_part_time": is_part_time,
+            "daily_goal_calls": a_goal_calls,
+            "daily_goal_kps": a_goal_kps,
+            "daily_goal_call_kps": a_goal_call_kps,
+            "daily_goal_opps": a_goal_opps,
+            "period_target_calls": a_target_calls,
+            "period_target_kps": a_target_kps,
+            "period_target_call_kps": a_target_call_kps,
+            "period_target_opps": a_target_opps,
             "schedule_label": COMMERCIAL_SCHEDULES.get(uid, {}).get("schedule_label", "8:00 AM - 5:00 PM"),
             # Horarios de llamada y Checkpoints Mañana / Tarde
             "first_call_time": first_call_time,

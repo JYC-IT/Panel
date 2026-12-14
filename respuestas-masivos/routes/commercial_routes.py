@@ -497,11 +497,11 @@ def register_commercial_routes(app):
             "Oportunidades Sales",
             "Oportunidades Purchase",
             "Total Oportunidades",
-            "Meta Llamadas (120)",
+            "Meta Llamadas",
             "% Cumpl. Llamadas",
-            "Meta KPs (15)",
+            "Meta KPs",
             "% Cumpl. KPs",
-            "Meta Opps (5)",
+            "Meta Opps",
             "% Cumpl. Opps",
             "Estado Cumplimiento"
         ])
@@ -510,6 +510,9 @@ def register_commercial_routes(app):
             user_name = comm.get("name", "")
             user_email = comm.get("email", "")
             sched = comm.get("schedule_label", "")
+            goal_c = comm.get("daily_goal_calls", 120)
+            goal_k = comm.get("daily_goal_kps", 15)
+            goal_o = comm.get("daily_goal_opps", 5)
             for d in comm.get("daily_breakdown", []):
                 writer.writerow([
                     user_name,
@@ -531,11 +534,11 @@ def register_commercial_routes(app):
                     d.get("opps_sales", 0),
                     d.get("opps_purchase", 0),
                     d.get("opps_total", 0),
-                    120,
+                    goal_c,
                     f"{d.get('calls_pct', 0.0):.1f}%",
-                    15,
+                    goal_k,
                     f"{d.get('kps_pct', 0.0):.1f}%",
-                    5,
+                    goal_o,
                     f"{d.get('opps_pct', 0.0):.1f}%",
                     d.get("status_label", "")
                 ])

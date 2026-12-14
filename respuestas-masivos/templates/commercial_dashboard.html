@@ -305,6 +305,9 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                 </svg>
               </a>
+              {% if c.is_part_time %}
+                <span class="badge" style="background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; font-size: 10px; font-weight: 800; margin-left: 4px;" title="Metas al 50% (Medio Tiempo)">Medio Tiempo</span>
+              {% endif %}
             </div>
             <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
               {{ c.email }}
@@ -391,7 +394,7 @@
               <span style="color: {% if c.met_calls %}#059669{% else %}#dc2626{% endif %}; font-weight: 700;">
                 {{ c.calls_pct }}%
               </span>
-              <span style="color: var(--text-muted);">de {{ data.summary.period_target_calls_per_agent }}</span>
+              <span style="color: var(--text-muted);">de {{ c.period_target_calls }}</span>
             </div>
           </td>
 
@@ -438,7 +441,7 @@
               <span style="color: {% if c.met_call_kps %}#059669{% else %}#dc2626{% endif %}; font-weight: 700;">
                 {{ c.call_kps_pct }}%
               </span>
-              <span style="color: var(--text-muted);">de {{ data.summary.period_target_call_kps_per_agent }}</span>
+              <span style="color: var(--text-muted);">de {{ c.period_target_call_kps }}</span>
             </div>
           </td>
 
@@ -484,7 +487,7 @@
               <span style="color: {% if c.met_kps %}#059669{% else %}#dc2626{% endif %}; font-weight: 800;">
                 {{ c.kps_pct }}%
               </span>
-              <span style="color: var(--text-muted);">de {{ data.summary.period_target_kps_per_agent }}</span>
+              <span style="color: var(--text-muted);">de {{ c.period_target_kps }}</span>
             </div>
           </td>
 
@@ -525,7 +528,7 @@
             <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px;">
               <!-- Meta 1: Llamadas -->
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-                <span style="color: var(--text-secondary);">120 llam/d:</span>
+                <span style="color: var(--text-secondary);">{{ c.daily_goal_calls }} llam/d:</span>
                 {% if c.met_calls %}
                   <span style="color: #059669; font-weight: 800;"> {{ c.avg_calls_day }}/d</span>
                 {% else %}
@@ -534,7 +537,7 @@
               </div>
               <!-- Meta 2: Total KPs -->
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-                <span style="color: var(--text-secondary);">15 KP/d:</span>
+                <span style="color: var(--text-secondary);">{{ c.daily_goal_kps }} KP/d:</span>
                 {% if c.met_kps %}
                   <span style="color: #059669; font-weight: 800;"> {{ c.avg_kps_day }}/d</span>
                 {% else %}
@@ -543,7 +546,7 @@
               </div>
               <!-- Meta 3: Oportunidades -->
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-                <span style="color: var(--text-secondary);">5 Opps/d:</span>
+                <span style="color: var(--text-secondary);">{{ c.daily_goal_opps }} Opps/d:</span>
                 {% if c.met_opps %}
                   <span style="color: #059669; font-weight: 800;"> {{ c.avg_opps_day }}/d</span>
                 {% else %}
@@ -1464,6 +1467,9 @@ setInterval(function() {
             <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: white;">
               {{ c.name }}
             </h2>
+            {% if c.is_part_time %}
+              <span class="badge" style="background: #4f46e5; color: white; font-size: 10.5px; font-weight: 800;">Medio Tiempo</span>
+            {% endif %}
             {% if c.status_class == 'ok' %}
               <span class="badge" style="background: #059669; color: white; font-size: 10.5px; font-weight: 800;">Cumple Metas</span>
             {% elif c.status_class == 'warning' %}
@@ -1506,7 +1512,7 @@ setInterval(function() {
       <div>
         <div style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">Llamadas</div>
         <div style="font-size: 17px; font-weight: 900; color: {% if c.met_calls %}#059669{% else %}#dc2626{% endif %};">
-          {{ c.calls_total }} <span style="font-size: 11px; font-weight: 600; color: #64748b;">/ {{ data.business_days * 120 }}</span>
+          {{ c.calls_total }} <span style="font-size: 11px; font-weight: 600; color: #64748b;">/ {{ c.period_target_calls }}</span>
         </div>
         <div style="font-size: 10.5px; color: #64748b;">{{ c.calls_out }} out &bull; {{ c.calls_in }} in &bull; {{ c.gross_dial_time.human }}</div>
         <div style="font-size: 10.5px; color: #312e81; font-weight: 700; margin-top: 2px;">Prom: {{ c.avg_calls_day }} / día</div>
@@ -1514,7 +1520,7 @@ setInterval(function() {
       <div>
         <div style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">Key People (KPs)</div>
         <div style="font-size: 17px; font-weight: 900; color: {% if c.met_kps %}#059669{% else %}#dc2626{% endif %};">
-          {{ c.total_kps }} <span style="font-size: 11px; font-weight: 600; color: #64748b;">/ {{ data.business_days * 15 }}</span>
+          {{ c.total_kps }} <span style="font-size: 11px; font-weight: 600; color: #64748b;">/ {{ c.period_target_kps }}</span>
         </div>
         <div style="font-size: 10.5px; color: #64748b;">{{ c.live_kp }} call &bull; {{ c.ekp }} EKP &bull; {{ c.tkp }} TKP</div>
         <div style="font-size: 10.5px; color: #059669; font-weight: 700; margin-top: 2px;">Prom: {{ c.avg_kps_day }} / día</div>
@@ -1522,7 +1528,7 @@ setInterval(function() {
       <div>
         <div style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">Oportunidades</div>
         <div style="font-size: 17px; font-weight: 900; color: {% if c.met_opps %}#059669{% else %}#d97706{% endif %};">
-          {{ c.opps_total }} <span style="font-size: 11px; font-weight: 600; color: #64748b;">/ {{ data.business_days * 5 }}</span>
+          {{ c.opps_total }} <span style="font-size: 11px; font-weight: 600; color: #64748b;">/ {{ c.period_target_opps }}</span>
         </div>
         <div style="font-size: 10.5px; color: #64748b;">{{ c.opps_sales }} venta &bull; {{ c.opps_purchase }} compra</div>
         <div style="font-size: 10.5px; color: #7c3aed; font-weight: 700; margin-top: 2px;">Prom: {{ c.avg_opps_day }} / día</div>
