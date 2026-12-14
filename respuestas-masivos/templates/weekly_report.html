@@ -190,7 +190,7 @@
       <p class="muted" style="margin:3px 0 0;">Llamadas matutinas (AM) vs vespertinas (PM) del equipo comercial</p>
     </div>
     <div style="background:#e0f2fe; border:1px solid #bae6fd; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#0369a1;">
-       Meta Semanal: 3,600 llamadas (6 comerciales × 120/día × 5 días)
+       Meta Semanal: 3,300 llamadas (5 TC × 120 + 1 MT × 60 = 660/día × 5 días)
     </div>
   </div>
 
@@ -264,7 +264,7 @@
       <p class="muted" style="margin:3px 0 0;">Contactos Clave alcanzados (KPs) y Tasa de Efectividad (% = KPs / Llamadas)</p>
     </div>
     <div style="background:#dcfce7; border:1px solid #bbf7d0; border-radius:8px; padding:6px 14px; font-size:13px; font-weight:600; color:#15803d;">
-       Meta Semanal: 450 KPs (6 comerciales × 15 KP/día × 5 días)
+       Meta Semanal: 413 KPs (5 TC × 15 + 1 MT × 7.5 = 82.5/día × 5 días)
     </div>
   </div>
 
@@ -556,8 +556,8 @@
           <input name="kps" type="number" min="0" placeholder="85">
         </div>
         <div>
-          <label>Meta KPs (def: 450 para 6 comerciales)</label>
-          <input name="kps_goal" type="number" min="0" value="450">
+          <label>Meta KPs (def: 413 para 5 TC + 1 MT)</label>
+          <input name="kps_goal" type="number" min="0" value="413">
         </div>
       </div>
 
@@ -905,13 +905,13 @@ document.addEventListener("DOMContentLoaded", function() {
     plugins: [{
       id: 'callsGoalLineAndTotals',
       afterDraw: function(chart) {
-        var yVal = 3600;
+        var yVal = 3300;
         var yAxis = chart.scales.y;
         var xAxis = chart.scales.x;
         var yPos = yAxis.getPixelForValue(yVal);
         var ctx = chart.ctx;
 
-        // Meta verde punteada (Goal: 3,600 para 6 comerciales)
+        // Meta verde punteada (Goal: 3,300 para 5 TC + 1 MT)
         ctx.save();
         ctx.strokeStyle = '#15803d';
         ctx.lineWidth = 2.5;
@@ -923,7 +923,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         ctx.fillStyle = '#15803d';
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('Meta: 3,600 (6 comerciales)', xAxis.right - 175, yPos - 6);
+        ctx.fillText('Meta: 3,300 (5 TC + 1 MT)', xAxis.right - 175, yPos - 6);
         ctx.restore();
 
         // Insignias con el total de llamadas arriba de cada barra apilada
@@ -979,13 +979,13 @@ document.addEventListener("DOMContentLoaded", function() {
     plugins: [{
       id: 'kpGoalLineAndLabels',
       afterDraw: function(chart) {
-        var yVal = 450;
+        var yVal = 413;
         var yAxis = chart.scales.y;
         var xAxis = chart.scales.x;
         var yPos = yAxis.getPixelForValue(yVal);
         var ctx = chart.ctx;
 
-        // Línea verde de meta (Goal: 450 para 6 comerciales)
+        // Línea verde de meta (Goal: 413 para 5 TC + 1 MT)
         ctx.save();
         ctx.strokeStyle = '#15803d';
         ctx.lineWidth = 2.5;
@@ -997,7 +997,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
         ctx.fillStyle = '#15803d';
         ctx.font = 'bold 12px sans-serif';
-        ctx.fillText('Meta: 450 (6 comerciales)', xAxis.right - 165, yPos - 6);
+        ctx.fillText('Meta: 413 (5 TC + 1 MT)', xAxis.right - 165, yPos - 6);
         ctx.restore();
 
         // Insignias tipo píldora arriba de cada barra con KP y Efectividad
