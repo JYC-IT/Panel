@@ -27,8 +27,19 @@ def _get_workspace_users():
             if u.strip():
                 users.add(u.strip().lower())
 
-    # Cuentas clave predeterminadas
-    default_users = ["jp@jycmedical.com", "support@jycequipment.com", "julianp@jyccorporation.com"]
+    # Cuentas clave predeterminadas (directores + comerciales activos)
+    default_users = [
+        "jp@jycmedical.com",
+        "support@jycequipment.com",
+        "julianp@jyccorporation.com",
+        "hbonilla@jycexports.com",
+        "jcordoba@jycexports.com",
+        "sjordan@jycmachinery.com",
+        "mpolanco@jycexports.com",
+        "rjones@jycexports.com",
+        "solutions@jycexports.com",
+        "manager@jycexports.com",
+    ]
     for d in default_users:
         users.add(d.lower())
 
@@ -36,20 +47,22 @@ def _get_workspace_users():
     if u1:
         users.add(u1.strip().lower())
 
-    # Detectar automáticamente todos los correos donde las campañas reciben respuestas
+    # Detectar automáticamente correos corporativos JYC donde las campañas reciben respuestas
+    allowed_domains = ("@jycexports.com", "@jycmachinery.com", "@jycmedical.com", "@jycequipment.com", "@jyccorporation.com")
     try:
         with db.get_conn() as conn:
             rows = conn.execute(
                 "SELECT DISTINCT reply_to_email FROM campaigns WHERE reply_to_email IS NOT NULL AND reply_to_email != ''"
             ).fetchall()
             for r in rows:
-                if r[0] and "@" in r[0]:
-                    users.add(r[0].strip().lower())
+                addr = (r[0] or "").strip().lower()
+                if addr and any(addr.endswith(dom) for dom in allowed_domains):
+                    users.add(addr)
     except Exception:
         pass
 
     # Excluir cuentas inactivas o de prueba que fallan en la delegación de Google Workspace
-    excluded = {"rvelez@jycmedical.com", "test@jycexports.com", "ccordoba@equipmentjyc.com"}
+    excluded = {"rvelez@jycmedical.com", "test@jycexports.com", "ccordoba@equipmentjyc.com", "plastics@jycmachinery.com"}
     filtered_users = [u for u in users if u not in excluded and not u.startswith("test@")]
 
     return sorted(filtered_users)
@@ -80,18 +93,33 @@ def sync_gmail_campaigns():
 
     # MODO 1: Google Workspace Service Account (Domain-Wide Delegation)
     if google_workspace.is_service_account_available():
+        from datetime import date, timedelta
+        cutoff_str = (date.today() - timedelta(days=60)).isoformat()
+        recent_campaigns = [
+            c for c in campaigns
+            if (c.get("start_date") or c.get("created_at") or "9999")[:10] >= cutoff_str
+        ]
+        if not recent_campaigns:
+            recent_campaigns = campaigns[:30]
+
         target_users = _get_workspace_users()
+        # Buzones principales que reciben respuestas de masivos (incluyendo alias como sales@eliftruck.com)
+        broad_mailboxes = {
+            "jp@jycmedical.com",
+            "support@jycequipment.com",
+            "julianp@jyccorporation.com",
+            "hbonilla@jycexports.com",
+            "jcordoba@jycexports.com",
+            "sjordan@jycmachinery.com",
+        }
         total_new = 0
         errors = []
         for user_email in target_users:
-            # Seleccionar campañas relevantes para este buzón:
-            # Si el buzón es uno de los administradores principales, busca todas las campañas.
-            # Si es el buzón específico de un asesor/vendedor, busca solo las campañas donde él es el reply_to.
-            if user_email in ("jp@jycmedical.com", "support@jycequipment.com", "julianp@jyccorporation.com"):
-                user_campaigns = campaigns
+            if user_email in broad_mailboxes:
+                user_campaigns = recent_campaigns
             else:
                 user_campaigns = [
-                    c for c in campaigns
+                    c for c in recent_campaigns
                     if (c.get("reply_to_email") or "").strip().lower() == user_email
                 ]
 

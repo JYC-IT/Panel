@@ -17,20 +17,45 @@ from googleapiclient.errors import HttpError
 
 from utils.textutils import BOUNCE_FROM_RE, clean_reply, html_to_text, looks_auto, is_internal_email
 
+import json
+
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
-SERVICE_ACCOUNT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "google_service_account.json")
+_LOCAL_SA_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "google_service_account.json")
+_RENDER_SA_FILE = "/etc/secrets/google_service_account.json"
+
+
+def _resolve_service_account_file() -> str:
+    env_path = (os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE") or "").strip()
+    if env_path and os.path.exists(env_path):
+        return env_path
+    if os.path.exists(_RENDER_SA_FILE):
+        return _RENDER_SA_FILE
+    if os.path.exists(_LOCAL_SA_FILE):
+        return _LOCAL_SA_FILE
+    return ""
 
 
 def is_service_account_available() -> bool:
-    """Verifica si el archivo de Service Account existe."""
-    return os.path.exists(SERVICE_ACCOUNT_FILE)
+    """Verifica si existe el archivo de Service Account (Render /etc/secrets o local) o la variable JSON."""
+    if _resolve_service_account_file():
+        return True
+    return bool((os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON") or "").strip())
 
 
 def _get_gmail_service(user_email: str):
     """Crea una conexión con la API de Gmail suplantando al usuario con DWD."""
-    creds = service_account.Credentials.from_service_account_file(
-        SERVICE_ACCOUNT_FILE, scopes=SCOPES
-    ).with_subject(user_email)
+    sa_file = _resolve_service_account_file()
+    if sa_file:
+        creds = service_account.Credentials.from_service_account_file(
+            sa_file, scopes=SCOPES
+        ).with_subject(user_email)
+    else:
+        raw_json = (os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON") or "").strip()
+        if not raw_json:
+            raise FileNotFoundError("No se encontró google_service_account.json ni GOOGLE_SERVICE_ACCOUNT_JSON")
+        creds = service_account.Credentials.from_service_account_info(
+            json.loads(raw_json), scopes=SCOPES
+        ).with_subject(user_email)
     return build("gmail", "v1", credentials=creds, cache_discovery=False)
 
 
@@ -120,8 +145,10 @@ def fetch_replies_for_user(user_email: str, campaigns, default_lookback_days: in
         else:
             since = date.today() - timedelta(days=default_lookback_days)
 
+        # Restar 1 día para no perder respuestas del mismo día por diferencia horaria UTC vs UTC-5
+        query_since = since - timedelta(days=1)
         # Construir consulta oficial de Gmail restringida al Asunto (Subject)
-        query = f'subject:("{clean_kw}") after:{since.strftime("%Y/%m/%d")} -from:{own}'
+        query = f'subject:("{clean_kw}") after:{query_since.strftime("%Y/%m/%d")} -from:{own}'
 
         try:
             res = service.users().messages().list(userId="me", q=query, maxResults=100).execute()
