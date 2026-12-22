@@ -198,6 +198,55 @@ def fetch_week_activity(start_date, end_date, selected_user_ids=None):
             "effectiveness": eff
         })
 
+    # Descontar días libres marcados por comercial dentro de la semana (sus llamadas/KPs no cuentan)
+    days_off_pairs = set()
+    try:
+        import json as _json
+        import db as _db
+        raw_do = _db.get_setting("commercial_agent_days_off", "")
+        if raw_do:
+            for item in _json.loads(raw_do):
+                u_id = str(item.get("user_id") or "").strip()
+                d_s = str(item.get("date") or "").strip()[:10]
+                if u_id and start_date <= d_s <= end_date:
+                    days_off_pairs.add((u_id, d_s))
+    except Exception:
+        pass
+
+    if days_off_pairs:
+        user_by_id = {u["user_id"]: u for u in per_user}
+        for u_id, d_s in days_off_pairs:
+            if u_id not in user_by_id:
+                continue
+            try:
+                r_off = requests.post(
+                    f"{BASE_URL}/report/activity/",
+                    auth=auth,
+                    json={
+                        "type": "comparison",
+                        "datetime_range": {
+                            "start": f"{d_s}T00:00:00-05:00",
+                            "end": f"{d_s}T23:59:59-05:00",
+                        },
+                        "users": [u_id],
+                        "metrics": [CALLS_METRIC_KEY, KP_METRIC_KEY],
+                    },
+                    timeout=15,
+                )
+                if r_off.status_code == 200:
+                    for row_off in r_off.json().get("data", []):
+                        if row_off.get("user_id") == u_id:
+                            off_c = row_off.get(CALLS_METRIC_KEY, 0) or 0
+                            off_k = row_off.get(KP_METRIC_KEY, 0) or 0
+                            u_entry = user_by_id[u_id]
+                            u_entry["calls"] = max(0, u_entry["calls"] - off_c)
+                            u_entry["kps"] = max(0, u_entry["kps"] - off_k)
+                            u_entry["effectiveness"] = round(100.0 * u_entry["kps"] / u_entry["calls"], 2) if u_entry["calls"] else 0.0
+            except Exception:
+                pass
+        total_calls = sum(u["calls"] for u in per_user)
+        total_kps = sum(u["kps"] for u in per_user)
+
     # 2. Desglose AM vs PM en paralelo usando ThreadPoolExecutor
     try:
         d_start = datetime.strptime(start_date, "%Y-%m-%d").date()
@@ -208,8 +257,11 @@ def fetch_week_activity(start_date, end_date, selected_user_ids=None):
         tasks = []
         with ThreadPoolExecutor(max_workers=6) as executor:
             for day_str in day_strs:
-                tasks.append(("AM", executor.submit(_fetch_day_calls, day_str, "AM", auth, selected_user_ids)))
-                tasks.append(("PM", executor.submit(_fetch_day_calls, day_str, "PM", auth, selected_user_ids)))
+                day_users = [u for u in selected_user_ids if (u, day_str) not in days_off_pairs]
+                if not day_users:
+                    continue
+                tasks.append(("AM", executor.submit(_fetch_day_calls, day_str, "AM", auth, day_users)))
+                tasks.append(("PM", executor.submit(_fetch_day_calls, day_str, "PM", auth, day_users)))
 
             am_calls = sum(future.result() for period, future in tasks if period == "AM")
             pm_calls = sum(future.result() for period, future in tasks if period == "PM")

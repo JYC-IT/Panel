@@ -576,6 +576,35 @@ def register_commercial_routes(app):
             flash(f"Fecha {date_val} removida de los dias excluidos.", "ok")
         return redirect(url_for("commercial_dashboard_view", start_date=start_date, end_date=end_date))
 
+    @app.route("/commercial-dashboard/days-off/add", methods=["POST"])
+    @auth.login_required
+    def add_commercial_day_off():
+        user_id = (request.form.get("user_id") or "").strip()
+        date_val = (request.form.get("day_off_date") or "").strip()
+        label_val = (request.form.get("day_off_label") or "").strip()
+        start_date = request.form.get("start_date") or date.today().isoformat()
+        end_date = request.form.get("end_date") or date.today().isoformat()
+        try:
+            commercial_dashboard.add_agent_day_off(user_id, date_val, label_val)
+            u_name = commercial_dashboard.COMMERCIAL_MAP.get(user_id, {}).get("name", "Comercial")
+            flash(f"Día libre registrado para {u_name} el {date_val}. Sus llamadas y métricas de ese día no contarán en reportes.", "ok")
+        except Exception:
+            flash("Datos inválidos. Selecciona un comercial y una fecha válida.", "err")
+        return redirect(url_for("commercial_dashboard_view", start_date=start_date, end_date=end_date))
+
+    @app.route("/commercial-dashboard/days-off/remove", methods=["POST"])
+    @auth.login_required
+    def remove_commercial_day_off():
+        user_id = (request.form.get("user_id") or "").strip()
+        date_val = (request.form.get("day_off_date") or "").strip()
+        start_date = request.form.get("start_date") or date.today().isoformat()
+        end_date = request.form.get("end_date") or date.today().isoformat()
+        if user_id and date_val:
+            commercial_dashboard.remove_agent_day_off(user_id, date_val)
+            u_name = commercial_dashboard.COMMERCIAL_MAP.get(user_id, {}).get("name", "Comercial")
+            flash(f"Día libre del {date_val} removido para {u_name}.", "ok")
+        return redirect(url_for("commercial_dashboard_view", start_date=start_date, end_date=end_date))
+
     @app.route(close_notes_sync.WEBHOOK_PATH, methods=["GET", "POST"])
     def close_opportunity_notes_webhook():
         """Webhook en tiempo real de Close CRM para copiar la nota nativa al campo Notes."""

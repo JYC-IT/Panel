@@ -223,6 +223,65 @@ def remove_excluded_date(date_str):
     return items
 
 
+def get_agent_days_off():
+    """Retorna la lista ordenada de días libres marcados por comercial (sus llamadas/métricas no cuentan ese día)."""
+    raw = db.get_setting("commercial_agent_days_off", "")
+    if not raw:
+        return []
+    try:
+        items = json.loads(raw)
+        if isinstance(items, list):
+            clean = []
+            seen = set()
+            for it in items:
+                uid = str(it.get("user_id") or "").strip()
+                d_s = str(it.get("date") or "").strip()[:10]
+                if uid and d_s and (uid, d_s) not in seen and uid in COMMERCIAL_MAP:
+                    seen.add((uid, d_s))
+                    clean.append({
+                        "user_id": uid,
+                        "user_name": COMMERCIAL_MAP[uid]["name"],
+                        "date": d_s,
+                        "label": str(it.get("label") or "Día libre").strip(),
+                    })
+            clean.sort(key=lambda x: (x["date"], x["user_name"]), reverse=True)
+            return clean
+    except Exception:
+        pass
+    return []
+
+
+def add_agent_day_off(user_id, date_str, label=""):
+    """Marca un día libre para un comercial específico para excluir sus llamadas y métricas de ese día."""
+    uid = (user_id or "").strip()
+    if uid not in COMMERCIAL_MAP:
+        raise ValueError("Comercial no válido")
+    d_s = (date_str or "").strip()[:10]
+    datetime.strptime(d_s, "%Y-%m-%d")
+    lbl = (label or "").strip() or "Día libre"
+    items = [it for it in get_agent_days_off() if not (it["user_id"] == uid and it["date"] == d_s)]
+    items.append({
+        "user_id": uid,
+        "user_name": COMMERCIAL_MAP[uid]["name"],
+        "date": d_s,
+        "label": lbl,
+    })
+    items.sort(key=lambda x: (x["date"], x["user_name"]), reverse=True)
+    db.set_setting("commercial_agent_days_off", json.dumps(items))
+    clear_cache()
+    return items
+
+
+def remove_agent_day_off(user_id, date_str):
+    """Quita un día libre previamente marcado para un comercial."""
+    uid = (user_id or "").strip()
+    d_s = (date_str or "").strip()[:10]
+    items = [it for it in get_agent_days_off() if not (it["user_id"] == uid and it["date"] == d_s)]
+    db.set_setting("commercial_agent_days_off", json.dumps(items))
+    clear_cache()
+    return items
+
+
 def _get_auth():
     return close_crm._get_auth()
 
@@ -488,6 +547,7 @@ def _filter_dashboard_for_team(result, allowed_user_ids):
         "ai_call_audits": ai_calls,
         "ai_tag_audits": ai_tags,
         "ai_summary": ai_summary,
+        "agent_days_off": [it for it in result.get("agent_days_off", []) if it.get("user_id") in allowed_set],
         "team_daily_breakdown": filtered_daily_breakdown,
         "all_daily_breakdown": filtered_all_daily,
     }
@@ -518,7 +578,7 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
     if not start_date:
         start_date = today.isoformat()
 
-    cache_key = f"comm_dash_v8_{start_date}_{end_date}"
+    cache_key = f"comm_dash_v9_{start_date}_{end_date}"
     now_ts = time.time()
     if not force_refresh:
         if cache_key in _DASHBOARD_CACHE:
@@ -553,6 +613,8 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
     excluded_dates = get_excluded_dates()
     excluded_map = {it["date"]: it["label"] for it in excluded_dates}
     excluded_dates_set = set(excluded_map.keys())
+    agent_days_off = get_agent_days_off()
+    agent_days_off_map = {(it["user_id"], it["date"]): it["label"] for it in agent_days_off}
     business_days = calculate_business_days(start_date, end_date, excluded_dates_set=excluded_dates_set)
     period_target_calls = business_days * DAILY_GOAL_CALLS
     period_target_kps = business_days * DAILY_GOAL_TOTAL_KPS
@@ -864,13 +926,16 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
                 raw_date = c.get("date_created")
                 if not uid or not raw_date or uid not in COMMERCIAL_MAP:
                     continue
-                if c.get("outcome_id") == KP_OUTCOME_ID:
-                    kp_calls.append(c)
                 try:
                     clean_dt = raw_date.replace("Z", "+00:00")
                     dt_utc = datetime.fromisoformat(clean_dt)
                     dt_local = dt_utc.astimezone(local_tz)
                     day_str = dt_local.strftime("%Y-%m-%d")
+                    # Si el comercial tiene marcado día libre en esta fecha, sus llamadas no cuentan en reportes ni pausas
+                    if (uid, day_str) in agent_days_off_map:
+                        continue
+                    if c.get("outcome_id") == KP_OUTCOME_ID:
+                        kp_calls.append(c)
                     time_str = dt_local.strftime("%I:%M %p")
                     dur_sec = int(c.get("duration") or 0)
                     dur_human = f"{dur_sec // 60}m {dur_sec % 60:02d}s" if dur_sec else "0s"
@@ -1513,10 +1578,20 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
         a_goal_call_kps = int(round(DAILY_GOAL_CALL_KPS * goal_factor))
         a_goal_opps = round(DAILY_GOAL_OPPS * goal_factor, 1) if is_part_time else DAILY_GOAL_OPPS
 
-        a_target_calls = int(round(business_days * a_goal_calls))
-        a_target_kps = int(round(business_days * a_goal_kps))
-        a_target_call_kps = int(round(business_days * a_goal_call_kps))
-        a_target_opps = int(round(business_days * a_goal_opps))
+        agent_days_off_set = {it["date"] for it in agent_days_off if it["user_id"] == uid}
+        agent_days_off_in_period = [d for d in days_list if d in agent_days_off_set]
+        # Días hábiles efectivos de este comercial (descontando fines de semana, festivos y sus días libres)
+        agent_business_days = sum(
+            1 for d_s in days_list
+            if datetime.strptime(d_s, "%Y-%m-%d").weekday() < 5
+            and d_s not in excluded_dates_set
+            and d_s not in agent_days_off_set
+        )
+
+        a_target_calls = int(round(agent_business_days * a_goal_calls))
+        a_target_kps = int(round(agent_business_days * a_goal_kps))
+        a_target_call_kps = int(round(agent_business_days * a_goal_call_kps))
+        a_target_opps = int(round(agent_business_days * a_goal_opps))
 
         out_c = uact.get("calls.outbound.all.count", 0) or 0
         in_c = uact.get("calls.inbound.all.count", 0) or 0
@@ -1559,6 +1634,14 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
         work_kps_sum = 0
         work_live_kp_sum = 0
         work_opps_sum = 0
+        non_dayoff_out = 0
+        non_dayoff_in = 0
+        non_dayoff_dur = 0
+        non_dayoff_lkp = 0
+        non_dayoff_ekp = 0
+        non_dayoff_tkp = 0
+        non_dayoff_os = 0
+        non_dayoff_op = 0
         for day_s in days_list:
             try:
                 d_obj = datetime.strptime(day_s, "%Y-%m-%d").date()
@@ -1567,25 +1650,41 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
 
             is_weekend = d_obj.weekday() >= 5
             is_holiday = day_s in excluded_dates_set
-            holiday_label = excluded_map.get(day_s, "")
-            is_excluded = is_weekend or is_holiday
+            is_day_off = day_s in agent_days_off_set
+            holiday_label = excluded_map.get(day_s, "") or agent_days_off_map.get((uid, day_s), "")
+            is_excluded = is_weekend or is_holiday or is_day_off
 
-            ucalls_day = user_day_calls_map.get((uid, day_s), [])
-            c_out_d = sum(1 for _, c in ucalls_day if c.get("direction") == "outbound")
-            c_in_d = sum(1 for _, c in ucalls_day if c.get("direction") == "inbound")
-            c_tot_d = len(ucalls_day)
-            dur_s_d = sum(int(c.get("duration") or 0) for _, c in ucalls_day)
-            l_kp_d = live_kp_by_user_day[(uid, day_s)]
+            if is_day_off:
+                ucalls_day = []
+                c_out_d = c_in_d = c_tot_d = dur_s_d = 0
+                l_kp_d = ekp_d = tkp_d = tot_kps_d = 0
+                o_s_d = o_p_d = o_tot_d = 0
+            else:
+                ucalls_day = user_day_calls_map.get((uid, day_s), [])
+                c_out_d = sum(1 for _, c in ucalls_day if c.get("direction") == "outbound")
+                c_in_d = sum(1 for _, c in ucalls_day if c.get("direction") == "inbound")
+                c_tot_d = len(ucalls_day)
+                dur_s_d = sum(int(c.get("duration") or 0) for _, c in ucalls_day)
+                l_kp_d = live_kp_by_user_day[(uid, day_s)]
 
-            t_data_d = tags_by_user_day.get((uid, day_s), {"ekp": 0, "tkp": 0, "total": 0})
-            ekp_d = t_data_d["ekp"]
-            tkp_d = t_data_d["tkp"]
-            tot_kps_d = l_kp_d + ekp_d + tkp_d
+                t_data_d = tags_by_user_day.get((uid, day_s), {"ekp": 0, "tkp": 0, "total": 0})
+                ekp_d = t_data_d["ekp"]
+                tkp_d = t_data_d["tkp"]
+                tot_kps_d = l_kp_d + ekp_d + tkp_d
 
-            o_data_d = opps_by_user_day.get((uid, day_s), {"sales": 0, "purchase": 0, "total": 0})
-            o_s_d = o_data_d["sales"]
-            o_p_d = o_data_d["purchase"]
-            o_tot_d = o_data_d["total"]
+                o_data_d = opps_by_user_day.get((uid, day_s), {"sales": 0, "purchase": 0, "total": 0})
+                o_s_d = o_data_d["sales"]
+                o_p_d = o_data_d["purchase"]
+                o_tot_d = o_data_d["total"]
+
+                non_dayoff_out += c_out_d
+                non_dayoff_in += c_in_d
+                non_dayoff_dur += dur_s_d
+                non_dayoff_lkp += l_kp_d
+                non_dayoff_ekp += ekp_d
+                non_dayoff_tkp += tkp_d
+                non_dayoff_os += o_s_d
+                non_dayoff_op += o_p_d
 
             if not is_excluded:
                 work_calls_sum += c_tot_d
@@ -1607,8 +1706,12 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
             m_ck = l_kp_d >= a_goal_call_kps
             m_o = o_tot_d >= a_goal_opps
 
-            st_class = "ok" if (m_c and m_k and m_o) else ("warning" if (m_c or m_k or m_o) else "danger")
-            st_label = "Cumple Todo" if (m_c and m_k and m_o) else ("Parcial" if (m_c or m_k or m_o) else "Bajo Meta")
+            if is_day_off:
+                st_class = "muted"
+                st_label = "Día Libre"
+            else:
+                st_class = "ok" if (m_c and m_k and m_o) else ("warning" if (m_c or m_k or m_o) else "danger")
+                st_label = "Cumple Todo" if (m_c and m_k and m_o) else ("Parcial" if (m_c or m_k or m_o) else "Bajo Meta")
 
             user_daily_breakdown.append({
                 "user_id": uid,
@@ -1619,6 +1722,7 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
                 "weekday_short": short_days_es[d_obj.weekday()],
                 "is_weekend": is_weekend,
                 "is_holiday": is_holiday,
+                "is_day_off": is_day_off,
                 "holiday_label": holiday_label,
                 "is_excluded": is_excluded,
                 "calls_out": c_out_d,
@@ -1647,11 +1751,27 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
                 "status_label": st_label,
             })
 
-        # Promedios diarios individuales (excluyendo sábados, domingos y festivos configurados)
-        avg_calls_day = round(work_calls_sum / max(1, business_days), 1)
-        avg_kps_day = round(work_kps_sum / max(1, business_days), 1)
-        avg_call_kps_day = round(work_live_kp_sum / max(1, business_days), 1)
-        avg_opps_day = round(work_opps_sum / max(1, business_days), 1)
+        # Si el comercial tuvo al menos un día libre en el rango, usar estrictamente los totales sin sus días libres
+        if agent_days_off_in_period:
+            out_c = non_dayoff_out
+            in_c = non_dayoff_in
+            c_total = out_c + in_c
+            dur_total_sec = non_dayoff_dur
+            dur_info = format_duration(dur_total_sec)
+            live_kp = non_dayoff_lkp
+            ekp = non_dayoff_ekp
+            tkp = non_dayoff_tkp
+            all_kps = live_kp + ekp + tkp
+            op_sales = non_dayoff_os
+            op_purch = non_dayoff_op
+            op_total = op_sales + op_purch
+
+        # Promedios diarios individuales (excluyendo sábados, domingos, festivos y días libres del comercial)
+        denom_days = max(1, agent_business_days)
+        avg_calls_day = round(work_calls_sum / denom_days, 1) if agent_business_days > 0 else 0.0
+        avg_kps_day = round(work_kps_sum / denom_days, 1) if agent_business_days > 0 else 0.0
+        avg_call_kps_day = round(work_live_kp_sum / denom_days, 1) if agent_business_days > 0 else 0.0
+        avg_opps_day = round(work_opps_sum / denom_days, 1) if agent_business_days > 0 else 0.0
 
         # Cumplimiento contra metas individuales del periodo (100% tiempo completo / 50% medio tiempo)
         calls_pct = round(100.0 * c_total / a_target_calls, 1) if a_target_calls else 0.0
@@ -1659,22 +1779,26 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
         call_kps_pct = round(100.0 * live_kp / a_target_call_kps, 1) if a_target_call_kps else 0.0
         opps_pct = round(100.0 * op_total / a_target_opps, 1) if a_target_opps else 0.0
 
-        met_calls = c_total >= a_target_calls
-        met_kps = all_kps >= a_target_kps
-        met_call_kps = live_kp >= a_target_call_kps
-        met_opps = op_total >= a_target_opps
+        met_calls = c_total >= a_target_calls if a_target_calls else True
+        met_kps = all_kps >= a_target_kps if a_target_kps else True
+        met_call_kps = live_kp >= a_target_call_kps if a_target_call_kps else True
+        met_opps = op_total >= a_target_opps if a_target_opps else True
 
         # Estado global considerando llamadas, KPs y oportunidades
-        met_count = sum([met_calls, met_kps, met_opps])
-        if met_calls and met_kps and met_opps and met_call_kps:
-            status_goal = "Cumple Todo"
-            status_class = "ok"
-        elif met_count >= 1:
-            status_goal = "Parcial"
-            status_class = "warning"
+        if agent_business_days == 0 and agent_days_off_in_period:
+            status_goal = "Día Libre"
+            status_class = "muted"
         else:
-            status_goal = "Bajo Meta"
-            status_class = "danger"
+            met_count = sum([met_calls, met_kps, met_opps])
+            if met_calls and met_kps and met_opps and met_call_kps:
+                status_goal = "Cumple Todo"
+                status_class = "ok"
+            elif met_count >= 1:
+                status_goal = "Parcial"
+                status_class = "warning"
+            else:
+                status_goal = "Bajo Meta"
+                status_class = "danger"
 
         # Efectividad de llamada (Live KP / Llamadas Totales)
         eff_rate = round(100.0 * live_kp / c_total, 2) if c_total else 0.0
@@ -1700,6 +1824,8 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
             "name": agent["name"],
             "email": agent["email"],
             "is_part_time": is_part_time,
+            "agent_business_days": agent_business_days,
+            "days_off_in_period": agent_days_off_in_period,
             "daily_goal_calls": a_goal_calls,
             "daily_goal_kps": a_goal_kps,
             "daily_goal_call_kps": a_goal_call_kps,
@@ -1902,6 +2028,7 @@ def get_commercial_dashboard_data(start_date=None, end_date=None, force_refresh=
         "business_days": business_days,
         "excluded_dates": excluded_dates,
         "excluded_in_period": [it for it in excluded_dates if start_date <= it["date"] <= end_date],
+        "agent_days_off": agent_days_off,
         "commercials": commercial_rows,
         "summary": team_summary,
         "tagged_records": notes_tags["records"],

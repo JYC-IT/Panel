@@ -99,6 +99,9 @@
       <button type="button" onclick="openModal('excludedDatesModal')" class="btn-executive secondary" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; background: white;" title="Configurar días festivos o no laborales excluidos de los promedios">
         Festivos / Excluidos ({{ data.excluded_dates|length if data.excluded_dates else 0 }})
       </button>
+      <button type="button" onclick="openModal('agentDaysOffModal')" class="btn-executive secondary" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; background: #fffbeb; border-color: #fcd34d; color: #92400e;" title="Marcar día libre de un comercial para que sus llamadas no cuenten en reportes">
+        Días Libres ({{ data.agent_days_off|length if data.agent_days_off else 0 }})
+      </button>
     </div>
   </div>
 </div>
@@ -324,9 +327,18 @@
                 <span class="badge" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 10.5px; font-weight: 800;">
                   Parcial
                 </span>
+              {% elif c.status_class == 'muted' %}
+                <span class="badge" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-size: 10.5px; font-weight: 800;">
+                  Día Libre
+                </span>
               {% else %}
                 <span class="badge" style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; font-size: 10.5px; font-weight: 800;">
                   Bajo Meta
+                </span>
+              {% endif %}
+              {% if c.days_off_in_period and c.days_off_in_period|length > 0 %}
+                <span class="badge" style="background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; font-size: 10px; font-weight: 700;" title="Días libres excluidos: {{ c.days_off_in_period|join(', ') }}">
+                  {{ c.days_off_in_period|length }} {{ 'día libre' if c.days_off_in_period|length == 1 else 'días libres' }}
                 </span>
               {% endif %}
             </div>
@@ -1995,6 +2007,72 @@ setInterval(function() {
       {% else %}
       <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 12.5px; border: 1px dashed var(--border); border-radius: 8px;">
         No hay festivos adicionales configurados (solo Sábados y Domingos).
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE DÍAS LIBRES POR COMERCIAL -->
+<div id="agentDaysOffModal" style="display:none; position:fixed; z-index:10000; top:0; left:0; width:100%; height:100%; background:rgba(15, 23, 42, 0.7); backdrop-filter:blur(3px); align-items:center; justify-content:center; padding: 16px;">
+  <div style="background:white; border-radius:14px; max-width:560px; width:95%; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 20px 40px -10px rgba(0,0,0,0.3); overflow:hidden;">
+    <div style="padding: 16px 20px; background: #0f172a; color: white; display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: white;">Días Libres por Comercial</h3>
+        <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;">Si un comercial no trabajó un día, sus llamadas y métricas de esa fecha no contarán en reportes ni promedios.</div>
+      </div>
+      <button type="button" onclick="closeModal('agentDaysOffModal')" style="background: none; border: none; font-size: 22px; color: #94a3b8; cursor: pointer; line-height: 1;">&times;</button>
+    </div>
+
+    <div style="padding: 18px 20px; overflow-y: auto;">
+      <p style="margin: 0 0 14px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45;">
+        Aunque entren o salgan llamadas en la línea del comercial ese día, al marcarlo aquí como día libre se excluyen completamente de totales, promedios, pausas, KPs y metas del período.
+      </p>
+
+      <form method="POST" action="{{ url_for('add_commercial_day_off') }}" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; padding: 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px;">
+        <input type="hidden" name="start_date" value="{{ data.start_date }}">
+        <input type="hidden" name="end_date" value="{{ data.end_date }}">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <select name="user_id" required style="padding: 6px 10px; font-size: 12.5px; border-radius: 6px; border: 1px solid var(--border); flex: 1.3; min-width: 170px; background: white;">
+            <option value="">Seleccionar comercial...</option>
+            {% for c in data.commercials %}
+              <option value="{{ c.id }}">{{ c.name }}</option>
+            {% endfor %}
+          </select>
+          <input type="date" name="day_off_date" required value="{{ data.end_date }}" style="padding: 6px 10px; font-size: 12.5px; border-radius: 6px; border: 1px solid var(--border); flex: 1; min-width: 140px;">
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <input type="text" name="day_off_label" placeholder="Motivo (ej. Día libre, Vacaciones, Permiso médico)" style="padding: 6px 10px; font-size: 12.5px; border-radius: 6px; border: 1px solid var(--border); flex: 1; min-width: 180px;">
+          <button type="submit" class="btn-executive primary" style="padding: 6px 14px; font-size: 12.5px; cursor: pointer;">Marcar Día Libre</button>
+        </div>
+      </form>
+
+      <div style="font-size: 11.5px; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 8px;">
+        Días libres registrados ({{ data.agent_days_off|length if data.agent_days_off else 0 }})
+      </div>
+
+      {% if data.agent_days_off %}
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        {% for do in data.agent_days_off %}
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: white;">
+          <div>
+            <strong style="font-size: 13px; color: var(--text-main);">{{ do.user_name }}</strong>
+            <span style="font-size: 12px; font-weight: 700; color: #92400e; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 5px; padding: 1px 6px; margin-left: 6px;">{{ do.date }}</span>
+            <span style="font-size: 12px; color: var(--text-secondary); margin-left: 6px;">{{ do.label }}</span>
+          </div>
+          <form method="POST" action="{{ url_for('remove_commercial_day_off') }}" style="margin: 0;">
+            <input type="hidden" name="user_id" value="{{ do.user_id }}">
+            <input type="hidden" name="day_off_date" value="{{ do.date }}">
+            <input type="hidden" name="start_date" value="{{ data.start_date }}">
+            <input type="hidden" name="end_date" value="{{ data.end_date }}">
+            <button type="submit" style="background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; border-radius: 6px; padding: 3px 9px; font-size: 11px; font-weight: 700; cursor: pointer;">Quitar</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 12.5px; border: 1px dashed var(--border); border-radius: 8px;">
+        No hay días libres registrados para ningún comercial.
       </div>
       {% endif %}
     </div>
