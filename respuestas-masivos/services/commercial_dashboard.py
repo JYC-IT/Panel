@@ -547,7 +547,7 @@ def _filter_dashboard_for_team(result, allowed_user_ids):
         "ai_call_audits": ai_calls,
         "ai_tag_audits": ai_tags,
         "ai_summary": ai_summary,
-        "agent_days_off": [it for it in result.get("agent_days_off", []) if it.get("user_id") in allowed_set],
+        "agent_days_off": [it for it in result.get("agent_days_off", []) if it.get("user_id") in allowed_user_ids],
         "team_daily_breakdown": filtered_daily_breakdown,
         "all_daily_breakdown": filtered_all_daily,
     }
