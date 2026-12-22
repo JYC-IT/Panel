@@ -65,6 +65,20 @@
           </svg>
           Exportar CSV
         </a>
+        <button type="button" onclick="openModal('agentDaysOffModal')" class="btn-executive" style="padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer; background: #d97706; color: #ffffff; border: 1px solid #b45309; box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25); display: inline-flex; align-items: center; gap: 6px;" title="Marcar día libre de un comercial para que sus llamadas no cuenten en reportes">
+          <svg style="width: 15px; height: 15px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>Días Libres</span>
+          <span style="background: rgba(255,255,255,0.22); color: #ffffff; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px;">{{ data.agent_days_off|length if data.agent_days_off else 0 }}</span>
+        </button>
+        <button type="button" onclick="openModal('excludedDatesModal')" class="btn-executive secondary" style="padding: 8px 12px; font-size: 13px; font-weight: 700; cursor: pointer; background: #ffffff; color: #1e293b; border: 1.5px solid #cbd5e1; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); display: inline-flex; align-items: center; gap: 6px;" title="Configurar días festivos o no laborales excluidos de los promedios">
+          <svg style="width: 14px; height: 14px; color: #475569;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Festivos</span>
+          <span style="background: #f1f5f9; color: #334155; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 999px;">{{ data.excluded_dates|length if data.excluded_dates else 0 }}</span>
+        </button>
       </form>
     </div>
   </div>
@@ -96,12 +110,6 @@
     </div>
     <div style="font-size: 12px; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
       <span>Días hábiles en el rango: <strong style="color: var(--brand);">{{ data.business_days }}</strong> (sin Sáb/Dom ni festivos)</span>
-      <button type="button" onclick="openModal('excludedDatesModal')" class="btn-executive secondary" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; background: white;" title="Configurar días festivos o no laborales excluidos de los promedios">
-        Festivos / Excluidos ({{ data.excluded_dates|length if data.excluded_dates else 0 }})
-      </button>
-      <button type="button" onclick="openModal('agentDaysOffModal')" class="btn-executive secondary" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; background: #fffbeb; border-color: #fcd34d; color: #92400e;" title="Marcar día libre de un comercial para que sus llamadas no cuenten en reportes">
-        Días Libres ({{ data.agent_days_off|length if data.agent_days_off else 0 }})
-      </button>
     </div>
   </div>
 </div>
